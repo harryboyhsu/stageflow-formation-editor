@@ -1,0 +1,3610 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StageFlow — 舞台隊型編排器</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ccircle cx='16' cy='9' r='3' fill='%23fff'/%3E%3Ccircle cx='9' cy='22' r='3' fill='%23fff'/%3E%3Ccircle cx='23' cy='22' r='3' fill='%23fff'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-hover: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-subtle: #94a3b8;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --primary-border: #bfdbfe;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --warning: #d97706;
+    --success: #16a34a;
+    --stage-bg: #0f172a;
+    --stage-surface: #141e33;
+    --stage-grid: rgba(148, 163, 184, 0.14);
+    --stage-grid-major: rgba(148, 163, 184, 0.30);
+    --stage-border: rgba(148, 163, 184, 0.36);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.16);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: var(--radius-sm);
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+    white-space: nowrap;
+  }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+  }
+
+  /* ── Top Toolbar ── */
+  .topbar {
+    height: 54px;
+    min-height: 54px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    gap: 10px;
+    z-index: 40;
+    box-shadow: var(--shadow-sm);
+  }
+  .topbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: -0.02em;
+    padding-right: 6px;
+  }
+  .brand-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+    flex-shrink: 0;
+  }
+  .title-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .project-title {
+    border: 1px solid transparent;
+    background: transparent;
+    font-weight: 600;
+    font-size: 13.5px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    width: 150px;
+    max-width: 24vw;
+    text-overflow: ellipsis;
+  }
+  .project-title:hover { background: var(--surface-hover); }
+  .project-title:focus { outline: none; background: var(--surface); border-color: var(--primary); }
+  .save-status {
+    font-size: 11px;
+    color: var(--text-subtle);
+    padding-left: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .save-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+
+  .divider-v {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--text);
+    border: 1px solid transparent;
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border); }
+  .icon-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+
+  .pill-btn {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+    font-size: 12.5px;
+  }
+  .pill-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+  .pill-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+  .pill-btn.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .pill-btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .pill-btn.danger { color: var(--danger); }
+  .pill-btn.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #fecaca; }
+
+  .zoom-control {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 32px;
+    padding: 2px;
+  }
+  .zoom-control button { width: 26px; height: 26px; border-radius: 6px; }
+  .zoom-control button:hover { background: var(--surface); }
+  .zoom-readout {
+    min-width: 44px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .segmented button {
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .segmented button:hover { color: var(--text); }
+  .segmented button.active {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.35);
+  }
+
+  /* Dropdown */
+  .dropdown-wrap { position: relative; }
+  .dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 210px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    padding: 6px;
+    z-index: 100;
+    display: none;
+  }
+  .dropdown-menu.open { display: block; }
+  .dropdown-item {
+    width: 100%;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .dropdown-item:hover { background: var(--surface-hover); }
+  .dropdown-item .shortcut {
+    font-size: 11px;
+    color: var(--text-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .dropdown-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .check-box {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid var(--border-strong);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    color: transparent;
+    background: var(--surface);
+  }
+  .check-box.checked {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .dropdown-sep {
+    height: 1px;
+    background: var(--border);
+    margin: 5px 4px;
+  }
+
+  /* ── Main Workspace ── */
+  .workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Left Sidebar */
+  .sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    z-index: 20;
+  }
+  .sidebar.collapsed {
+    display: none;
+  }
+  .sidebar-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+    padding: 4px;
+    gap: 2px;
+    background: var(--surface-2);
+  }
+  .sidebar-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 4px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .sidebar-tab:hover { background: var(--surface-hover); color: var(--text); }
+  .sidebar-tab.active {
+    background: var(--surface);
+    color: var(--primary);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+  }
+  .sidebar-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-title {
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-count {
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  /* Dancer list */
+  .dancer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dancer-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .dancer-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .dancer-card.selected { border-color: var(--primary); background: var(--primary-soft); }
+  .dancer-swatch {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -0.02em;
+    border-radius: 50%;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  }
+  .dancer-swatch.square { border-radius: 6px; }
+  .dancer-swatch.triangle { clip-path: polygon(50% 4%, 96% 92%, 4% 92%); border-radius: 0; padding-top: 8px; font-size: 8.5px; }
+  .dancer-info { flex: 1; min-width: 0; }
+  .dancer-name { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dancer-meta { font-size: 11px; color: var(--text-muted); }
+  .dancer-actions { display: flex; align-items: center; gap: 2px; }
+  .mini-icon-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--text-muted);
+  }
+  .mini-icon-btn:hover { background: var(--border); color: var(--text); }
+  .mini-icon-btn.highlight-on { color: #d97706; background: #fef3c7; }
+
+  .edit-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .field input, .field select, .field textarea {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    font-size: 12px;
+  }
+  .field textarea { height: 54px; padding: 6px 8px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+  }
+  .color-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .color-chip {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .color-chip.active { border-color: var(--text); transform: scale(1.1); }
+
+  /* Preset Grid */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .preset-card {
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 6px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .preset-card:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .preset-preview {
+    width: 100%;
+    height: 44px;
+    border-radius: 6px;
+    background: var(--stage-bg);
+    display: block;
+  }
+  .preset-label { font-size: 11.5px; font-weight: 600; }
+
+  .hint-box {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px dashed var(--border-strong);
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.45;
+  }
+
+  /* ── Center Stage Container ── */
+  .stage-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 14px 8px;
+    gap: 6px;
+    background: var(--bg);
+    position: relative;
+  }
+  .stage-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 26px;
+  }
+  .stage-meta-left, .stage-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .stage-dim-pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 3px 9px;
+    border-radius: 99px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .stage-dim-pill:hover { border-color: var(--primary); color: var(--primary); }
+  .stage-orient-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
+    text-align: center;
+    user-select: none;
+  }
+  .align-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+    box-shadow: var(--shadow-sm);
+  }
+  .align-bar button {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border-radius: 6px;
+  }
+  .align-bar button:hover { background: var(--surface-hover); color: var(--text); }
+
+  .canvas-frame {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--stage-bg);
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    box-shadow: var(--shadow-md);
+  }
+  #stageCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: default;
+  }
+  .canvas-overlay-badge {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .hud-chip {
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(6px);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 99px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .hud-chip.warn {
+    background: rgba(180, 83, 9, 0.88);
+    color: #fef3c7;
+    border-color: rgba(251, 191, 36, 0.5);
+  }
+  .camera-presets {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    gap: 4px;
+    z-index: 5;
+  }
+  .camera-presets button {
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(6px);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .camera-presets button:hover, .camera-presets button.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  /* ── Bottom Timeline Dock ── */
+  .timeline-dock {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 30;
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .transport-bar {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .transport-center {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .timecode {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    min-width: 96px;
+  }
+  .timecode span { color: var(--text-subtle); font-weight: 500; }
+  .play-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.38);
+  }
+  .play-btn:hover { background: var(--primary-hover); }
+
+  .timeline-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 14px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .formation-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: max-content;
+  }
+  .f-card {
+    width: 118px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.14s, transform 0.1s, box-shadow 0.14s;
+  }
+  .f-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .f-card.active {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+  }
+  .f-card-bar {
+    height: 4px;
+    width: 100%;
+  }
+  .f-card-thumb {
+    width: 100%;
+    height: 54px;
+    background: var(--stage-bg);
+    display: block;
+  }
+  .f-card-body {
+    padding: 4px 7px 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .f-card-name {
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .f-card-dur {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .trans-pill {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px dashed var(--border-strong);
+    border-radius: 99px;
+    padding: 3px 6px;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+  .add-f-btn {
+    height: 82px;
+    min-width: 78px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-muted);
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .add-f-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
+  /* Waveform / Scrubber */
+  .scrubber-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 100%;
+  }
+  .track-badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    min-width: 88px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .waveform-wrap {
+    flex: 1;
+    height: 30px;
+    min-width: 420px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+  }
+  #waveCanvas { width: 100%; height: 100%; display: block; }
+
+  /* Contextual Formation Bar */
+  .formation-action-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 6px 14px 8px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 12px;
+  }
+  .fa-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fa-title {
+    font-weight: 700;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fa-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chip-input {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px 7px;
+    height: 28px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .chip-input input, .chip-input select {
+    border: none;
+    background: transparent;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 12px;
+    padding: 0;
+    outline: none;
+  }
+  .chip-input input[type="number"] { width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+  .chip-input input[type="text"] { width: 220px; max-width: 32vw; }
+
+  /* ── Modals & Rehearsal Overlay ── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lg);
+    width: 100%;
+    max-width: 420px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Rehearsal mode */
+  .app-shell.rehearsal .topbar,
+  .app-shell.rehearsal .sidebar,
+  .app-shell.rehearsal .formation-action-bar { display: none; }
+  .rehearsal-hud {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    box-shadow: var(--shadow-lg);
+    padding: 6px 12px;
+    align-items: center;
+    gap: 8px;
+    z-index: 150;
+  }
+  .app-shell.rehearsal .rehearsal-hud { display: flex; }
+  .countdown-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.62);
+    z-index: 300;
+    align-items: center;
+    justify-content: center;
+    font-size: 120px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+  .countdown-overlay.show { display: flex; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 400;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Print chart sheet */
+  #printSheet { display: none; }
+  @media print {
+    body { overflow: visible; background: #fff; }
+    .app-shell { display: none !important; }
+    #printSheet {
+      display: block !important;
+      padding: 20px;
+      font-family: "Noto Sans TC", sans-serif;
+    }
+    .print-header { margin-bottom: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; }
+    .print-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .print-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; break-inside: avoid; }
+    .print-card h3 { margin: 0 0 6px; font-size: 13px; }
+    .print-card img { width: 100%; border-radius: 6px; }
+    .print-note { font-size: 11px; color: #475569; margin-top: 6px; }
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { position: fixed; top: 54px; left: 0; bottom: 0; box-shadow: var(--shadow-lg); }
+    .save-status, .zoom-control { display: none; }
+    .topbar { padding: 0 8px; gap: 4px; }
+    .brand span { display: none; }
+    .pill-btn span.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell" id="appShell">
+
+  <!-- ── Top Toolbar ── -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <button class="icon-btn" id="btnToggleSidebar" title="顯示/隱藏左側面板 (Tab)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+      <div class="brand">
+        <div class="brand-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="17.5" r="2.2"/><circle cx="18.5" cy="17.5" r="2.2"/><path d="M10.8 7l-4 8.5M13.2 7l4 8.5M8 17.5h8" stroke-linecap="round"/></svg>
+        </div>
+        <span>StageFlow</span>
+      </div>
+      <div class="title-wrap">
+        <input type="text" id="projectTitle" class="project-title" value="新舞碼排練" aria-label="舞碼名稱" />
+        <div class="save-status"><span class="save-dot"></span><span id="saveText">已自動儲存</span></div>
+      </div>
+      <div class="divider-v"></div>
+      <button class="icon-btn" id="btnUndo" title="復原 (Ctrl+Z)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button class="icon-btn" id="btnRedo" title="重做 (Ctrl+Shift+Z)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+      </button>
+      <div class="zoom-control" id="zoomControl">
+        <button id="btnZoomOut" title="縮小">−</button>
+        <div class="zoom-readout" id="zoomReadout" title="重設縮放">100%</div>
+        <button id="btnZoomIn" title="放大">+</button>
+      </div>
+    </div>
+
+    <div class="topbar-group">
+      <div class="segmented" role="tablist" aria-label="檢視模式">
+        <button data-view="2d" class="active">2D 平面</button>
+        <button data-view="3d">3D 立體</button>
+        <button data-view="audience">觀眾視角</button>
+      </div>
+    </div>
+
+    <div class="topbar-group">
+      <div class="dropdown-wrap">
+        <button class="pill-btn" id="btnDisplayMenu">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="hide-sm">顯示</span>
+        </button>
+        <div class="dropdown-menu" id="displayMenu">
+          <button class="dropdown-item" data-toggle="showGrid">
+            <span class="dropdown-check"><span class="check-box" id="chk-showGrid">✓</span>網格</span>
+            <span class="shortcut">G</span>
+          </button>
+          <button class="dropdown-item" data-toggle="snapGrid">
+            <span class="dropdown-check"><span class="check-box" id="chk-snapGrid">✓</span>吸附網格</span>
+            <span class="shortcut">S</span>
+          </button>
+          <button class="dropdown-item" data-toggle="showGhosts">
+            <span class="dropdown-check"><span class="check-box" id="chk-showGhosts">✓</span>上一隊型鬼影</span>
+          </button>
+          <button class="dropdown-item" data-toggle="showPaths">
+            <span class="dropdown-check"><span class="check-box" id="chk-showPaths">✓</span>移動路徑</span>
+          </button>
+          <button class="dropdown-item" data-toggle="showZones">
+            <span class="dropdown-check"><span class="check-box" id="chk-showZones">✓</span>舞台分區標記</span>
+          </button>
+          <button class="dropdown-item" data-toggle="showWings">
+            <span class="dropdown-check"><span class="check-box" id="chk-showWings">✓</span>兩側待機區 (Wings)</span>
+          </button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" data-toggle="flipStage">
+            <span class="dropdown-check"><span class="check-box" id="chk-flipStage">✓</span>上下翻轉舞台</span>
+          </button>
+        </div>
+      </div>
+
+      <button class="pill-btn" id="btnRehearsal" title="進入排練模式">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span class="hide-sm">排練</span>
+      </button>
+
+      <div class="dropdown-wrap">
+        <button class="pill-btn primary" id="btnExportMenu">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hide-sm">匯出/檔案</span>
+        </button>
+        <div class="dropdown-menu" id="exportMenu">
+          <button class="dropdown-item" id="actExportPNG">匯出當前隊型 PNG</button>
+          <button class="dropdown-item" id="actPrintSheet">列印 / PDF 全部隊型表</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="actExportJSON">下載專案檔 (.json)</button>
+          <button class="dropdown-item" id="actImportJSON">匯入專案檔 (.json)</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" id="actResetDemo" style="color:var(--danger);">重設為示範舞碼</button>
+        </div>
+      </div>
+      <input type="file" id="importJsonInput" accept="application/json" hidden />
+    </div>
+  </header>
+
+  <!-- ── Rehearsal Floating HUD ── -->
+  <div class="rehearsal-hud" id="rehearsalHud">
+    <strong id="rehFormTitle" style="font-size:13px;"></strong>
+    <span class="divider-v" style="height:18px;"></span>
+    <select id="rehHighlight" style="height:28px;border:1px solid var(--border);border-radius:7px;padding:0 6px;font-size:12px;">
+      <option value="">不特別追蹤</option>
+    </select>
+    <button class="pill-btn" id="btnRehCountdown">3-2-1 倒數播放</button>
+    <button class="pill-btn" id="btnRehPrev">◀</button>
+    <button class="pill-btn primary" id="btnRehPlay">播放</button>
+    <button class="pill-btn" id="btnRehNext">▶</button>
+    <button class="pill-btn" id="btnExitRehearsal">結束排練</button>
+  </div>
+  <div class="countdown-overlay" id="countdownOverlay">3</div>
+
+  <!-- ── Main Workspace ── -->
+  <div class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-tabs" role="tablist">
+        <button class="sidebar-tab active" data-tab="dancers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          成員
+        </button>
+        <button class="sidebar-tab" data-tab="presets">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="8" cy="19" r="2"/><circle cx="16" cy="19" r="2"/></svg>
+          隊型
+        </button>
+        <button class="sidebar-tab" data-tab="props">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>
+          道具
+        </button>
+        <button class="sidebar-tab" data-tab="music">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          音樂
+        </button>
+      </div>
+
+      <!-- Tab: Dancers -->
+      <div class="sidebar-body" id="tab-dancers">
+        <div class="panel-header">
+          <div class="panel-title">舞者名單 <span class="badge-count" id="dancerCount">8</span></div>
+          <button class="pill-btn" id="btnAddDancer" style="height:26px;padding:0 9px;font-size:11.5px;">＋ 新增</button>
+        </div>
+        <div id="dancerInspector"></div>
+        <div class="dancer-list" id="dancerList"></div>
+        <div class="hint-box">
+          點選星號 ⭐ 可開啟「<strong>追蹤我</strong>」光環，方便個別成員跟隨自己的走位。拖曳空白處可框選多位舞者一起移動。
+        </div>
+      </div>
+
+      <!-- Tab: Presets -->
+      <div class="sidebar-body" id="tab-presets" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title">快速隊型預設</div>
+          <span class="badge-count" id="presetTargetLabel">全部</span>
+        </div>
+        <div class="hint-box" style="padding:6px 9px;">
+          滑鼠移到預設上可<strong>即時預覽</strong>位置，點擊即可套用至目前隊型（若已框選多位舞者，則僅調整選取者）。
+        </div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </div>
+
+      <!-- Tab: Props -->
+      <div class="sidebar-body" id="tab-props" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title">舞台道具 <span class="badge-count" id="propCount">0</span></div>
+        </div>
+        <div class="preset-grid">
+          <button class="pill-btn" data-add-prop="table">＋ 桌子</button>
+          <button class="pill-btn" data-add-prop="chair">＋ 椅子</button>
+          <button class="pill-btn" data-add-prop="platform">＋ 舞台平台</button>
+          <button class="pill-btn" data-add-prop="speaker">＋ 音箱</button>
+          <button class="pill-btn" data-add-prop="mic">＋ 麥克風架</button>
+          <button class="pill-btn" data-add-prop="sofa">＋ 長椅</button>
+        </div>
+        <div id="propInspector"></div>
+        <div class="dancer-list" id="propList"></div>
+      </div>
+
+      <!-- Tab: Music -->
+      <div class="sidebar-body" id="tab-music" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-title">音樂與節拍</div>
+        </div>
+        <div class="edit-box">
+          <button class="pill-btn primary" id="btnUploadAudio" style="width:100%;">匯入音訊 (MP3 / WAV / M4A)</button>
+          <input type="file" id="audioFileInput" accept="audio/*" hidden />
+          <div id="audioFileName" style="font-size:11.5px;color:var(--text-muted);text-align:center;">尚未匯入音樂（使用模擬節拍波形）</div>
+          <button class="pill-btn danger" id="btnRemoveAudio" style="display:none;width:100%;">移除音樂</button>
+        </div>
+        <div class="edit-box">
+          <div class="form-row">
+            <div class="field">
+              <label for="bpmInput">節拍速度 (BPM)</label>
+              <input type="number" id="bpmInput" min="40" max="240" value="120" />
+            </div>
+            <div class="field">
+              <label>手動測速</label>
+              <button class="pill-btn" id="btnTapTempo" style="height:30px;">點擊測速 (Tap)</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="beatsPerForm">依節拍調整目前隊型</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="pill-btn" data-snap-beats="4" style="height:26px;font-size:11px;padding:0 8px;">4 拍</button>
+              <button class="pill-btn" data-snap-beats="8" style="height:26px;font-size:11px;padding:0 8px;">8 拍</button>
+              <button class="pill-btn" data-snap-beats="16" style="height:26px;font-size:11px;padding:0 8px;">16 拍</button>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin-top:2px;">
+            <input type="checkbox" id="chkAudioMute" /> 靜音播放
+          </label>
+        </div>
+        <div class="hint-box">
+          匯入音樂後，時間軸會顯示真實音訊波形並與播放頭同步。音樂僅在你的瀏覽器本地解碼，不會上傳至任何伺服器。
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Stage -->
+    <main class="stage-area">
+      <div class="stage-meta-bar">
+        <div class="stage-meta-left">
+          <button class="stage-dim-pill" id="btnStageSize" title="點擊調整舞台尺寸">舞台 · 10.0 × 6.0 m</button>
+          <div class="align-bar" id="alignBar" style="display:none;">
+            <button data-align="centerX" title="水平置中於舞台">置中</button>
+            <button data-align="sameY" title="對齊同一橫排">橫齊</button>
+            <button data-align="sameX" title="對齊同一直排">直齊</button>
+            <button data-align="distX" title="水平等距分布">等距H</button>
+            <button data-align="distY" title="垂直等距分布">等距V</button>
+            <button data-align="flipX" title="水平鏡像翻轉">翻轉</button>
+          </div>
+        </div>
+        <div class="stage-orient-label" id="topOrientLabel">BACK · 後台</div>
+        <div class="stage-meta-right">
+          <span id="selectionBadge" style="font-size:11.5px;color:var(--text-muted);font-weight:600;"></span>
+        </div>
+      </div>
+
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="stageCanvas"></canvas>
+        <div class="camera-presets" id="cameraPresets" style="display:none;">
+          <button data-cam="iso" class="active">斜角 45°</button>
+          <button data-cam="high">俯瞰 3D</button>
+          <button data-cam="audience">觀眾前排</button>
+          <button data-cam="front">正面平視</button>
+        </div>
+        <div class="canvas-overlay-badge">
+          <span class="hud-chip" id="hudModeHint">拖曳舞者調整位置 · 拖曳虛線中點可彎曲路徑</span>
+          <span class="hud-chip warn" id="hudCollision" style="display:none;"></span>
+        </div>
+      </div>
+
+      <div class="stage-orient-label" id="bottomOrientLabel">DOWNSTAGE · 觀眾席</div>
+    </main>
+  </div>
+
+  <!-- ── Bottom Timeline Dock ── -->
+  <footer class="timeline-dock">
+    <div class="transport-bar">
+      <div class="transport-center">
+        <div class="timecode" id="timecode">0:00.0 <span>/ 0:15.0</span></div>
+        <button class="icon-btn" id="btnPrevForm" title="上一隊型 (←)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.5" height="16" rx="1"/></svg>
+        </button>
+        <button class="play-btn" id="btnPlay" title="播放 / 暫停 (Space)">
+          <svg id="playIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnNextForm" title="下一隊型 (→)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.5" y="4" width="2.5" height="16" rx="1"/></svg>
+        </button>
+        <button class="icon-btn" id="btnLoop" title="循環播放">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+      </div>
+
+      <div class="topbar-group">
+        <select id="speedSelect" class="pill-btn" style="height:28px;padding:0 6px;font-size:11.5px;" title="播放速度">
+          <option value="0.5">×0.5</option>
+          <option value="0.75">×0.75</option>
+          <option value="1" selected>×1.0</option>
+          <option value="1.25">×1.25</option>
+          <option value="1.5">×1.5</option>
+        </select>
+        <span style="font-size:11px;color:var(--text-subtle);" id="bpmBadge">120 BPM</span>
+      </div>
+    </div>
+
+    <div class="timeline-scroll">
+      <div class="formation-strip" id="formationStrip"></div>
+      <div class="scrubber-row">
+        <div class="track-badge" id="trackBadge">節拍 · 120 BPM</div>
+        <div class="waveform-wrap" id="waveformWrap" title="點擊或拖曳調整播放位置">
+          <canvas id="waveCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="formation-action-bar" id="formationActionBar">
+      <div class="fa-group">
+        <span class="fa-title"><span class="fa-dot" id="faDot"></span><span id="faName"></span> <span id="faIndex" style="color:var(--text-subtle);font-weight:500;"></span></span>
+        <label class="chip-input">停留 <input type="number" id="faDuration" min="0.5" max="60" step="0.5" /> s</label>
+        <label class="chip-input" id="faTransWrap">過場 <input type="number" id="faTransition" min="0.2" max="15" step="0.1" /> s</label>
+        <label class="chip-input" id="faEasingWrap">節奏
+          <select id="faEasing">
+            <option value="easeInOut">平滑</option>
+            <option value="linear">線性</option>
+            <option value="easeOut">急出緩停</option>
+            <option value="easeIn">緩出加速</option>
+          </select>
+        </label>
+        <label class="chip-input">備註 <input type="text" id="faNote" placeholder="輸入走位提醒..." /></label>
+      </div>
+      <div class="fa-group">
+        <button class="pill-btn" id="btnResetCurves" style="height:28px;font-size:11.5px;" title="重設所有彎曲路徑為直線">拉直路徑</button>
+        <button class="pill-btn" id="btnFlipForm" style="height:28px;font-size:11.5px;">鏡像翻轉</button>
+        <button class="pill-btn" id="btnDupForm" style="height:28px;font-size:11.5px;">複製</button>
+        <button class="pill-btn" id="btnRenameForm" style="height:28px;font-size:11.5px;">重新命名</button>
+        <button class="pill-btn danger" id="btnDelForm" style="height:28px;font-size:11.5px;">刪除</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- Stage Size Modal -->
+<div class="modal-backdrop" id="stageModal">
+  <div class="modal">
+    <h2>設定舞台尺寸</h2>
+    <div class="form-row">
+      <div class="field">
+        <label for="stageWidthInput">舞台寬度 (公尺 m)</label>
+        <input type="number" id="stageWidthInput" min="4" max="30" step="0.5" value="10" />
+      </div>
+      <div class="field">
+        <label for="stageDepthInput">舞台深度 (公尺 m)</label>
+        <input type="number" id="stageDepthInput" min="3" max="24" step="0.5" value="6" />
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="pill-btn" data-size="8,5">小型 8×5m</button>
+      <button class="pill-btn" data-size="10,6">標準 10×6m</button>
+      <button class="pill-btn" data-size="12,8">中型 12×8m</button>
+      <button class="pill-btn" data-size="16,10">大型 16×10m</button>
+    </div>
+    <div class="modal-footer">
+      <button class="pill-btn" id="btnCloseStageModal">取消</button>
+      <button class="pill-btn primary" id="btnSaveStageModal">套用</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print Sheet -->
+<div id="printSheet"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'stageflow_formation_project_v1';
+  const PALETTE = [
+    '#ef4444', '#f97316', '#eab308', '#22c55e',
+    '#06b6d4', '#3b82f6', '#6366f1', '#ec4899',
+    '#14b8a6', '#f43f5e', '#84cc16', '#a855f7'
+  ];
+  const FORM_COLORS = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6', '#f97316', '#ef4444'];
+
+  // ── Preset Generators (normalized stage coords x: [-w/2, w/2], y: [-d/2, d/2]) ──
+  const PRESETS = [
+    {
+      id: 'line', name: '橫排 (Line)',
+      gen: (n, w, d) => {
+        const span = Math.min(w * 0.82, Math.max(1.2, (n - 1) * 1.15));
+        return Array.from({ length: n }, (_, i) => ({
+          x: n === 1 ? 0 : -span / 2 + (span * i) / (n - 1),
+          y: 0
+        }));
+      }
+    },
+    {
+      id: 'twoLines', name: '雙排 (Two Lines)',
+      gen: (n, w, d) => {
+        const front = Math.ceil(n / 2);
+        const back = n - front;
+        const pts = [];
+        const spanF = Math.min(w * 0.78, Math.max(1, (front - 1) * 1.35));
+        const spanB = Math.min(w * 0.78, Math.max(1, (back - 1) * 1.35));
+        for (let i = 0; i < front; i++) pts.push({ x: front === 1 ? 0 : -spanF / 2 + (spanF * i) / (front - 1), y: d * 0.16 });
+        for (let i = 0; i < back; i++) pts.push({ x: back === 1 ? 0 : -spanB / 2 + (spanB * i) / (back - 1), y: -d * 0.2 });
+        return pts;
+      }
+    },
+    {
+      id: 'staggered', name: '錯位雙排',
+      gen: (n, w, d) => {
+        const rows = 2;
+        const per = Math.ceil(n / rows);
+        const pts = [];
+        const stepX = Math.min((w * 0.76) / Math.max(1, per - 0.5), 1.5);
+        for (let i = 0; i < n; i++) {
+          const r = i < per ? 0 : 1;
+          const idx = r === 0 ? i : i - per;
+          const cnt = r === 0 ? per : n - per;
+          const rowSpan = (cnt - 1) * stepX;
+          const offset = r === 1 && cnt === per ? stepX * 0.45 : 0;
+          pts.push({ x: -rowSpan / 2 + idx * stepX + offset * (r === 1 ? 0.5 : -0.5), y: r === 0 ? d * 0.18 : -d * 0.18 });
+        }
+        return pts;
+      }
+    },
+    {
+      id: 'v', name: 'V 字形',
+      gen: (n, w, d) => {
+        const pts = [];
+        const half = Math.ceil((n - 1) / 2);
+        pts.push({ x: 0, y: d * 0.28 });
+        for (let i = 1; i < n; i++) {
+          const side = i % 2 === 1 ? -1 : 1;
+          const rank = Math.ceil(i / 2);
+          const t = rank / Math.max(1, half);
+          pts.push({ x: side * t * w * 0.4, y: d * 0.28 - t * d * 0.58 });
+        }
+        return pts;
+      }
+    },
+    {
+      id: 'invV', name: '倒 V / 人字',
+      gen: (n, w, d) => {
+        const pts = [];
+        const half = Math.ceil((n - 1) / 2);
+        pts.push({ x: 0, y: -d * 0.28 });
+        for (let i = 1; i < n; i++) {
+          const side = i % 2 === 1 ? -1 : 1;
+          const rank = Math.ceil(i / 2);
+          const t = rank / Math.max(1, half);
+          pts.push({ x: side * t * w * 0.4, y: -d * 0.28 + t * d * 0.58 });
+        }
+        return pts;
+      }
+    },
+    {
+      id: 'circle', name: '圓形',
+      gen: (n, w, d) => {
+        const r = Math.min(w, d) * 0.36;
+        return Array.from({ length: n }, (_, i) => {
+          const a = -Math.PI / 2 + (Math.PI * 2 * i) / n;
+          return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+        });
+      }
+    },
+    {
+      id: 'doubleCircle', name: '雙圓形',
+      gen: (n, w, d) => {
+        const inner = Math.max(1, Math.floor(n / 3));
+        const outer = n - inner;
+        const rIn = Math.min(w, d) * 0.16;
+        const rOut = Math.min(w, d) * 0.38;
+        const pts = [];
+        for (let i = 0; i < inner; i++) {
+          const a = -Math.PI / 2 + (Math.PI * 2 * i) / inner;
+          pts.push({ x: Math.cos(a) * rIn, y: Math.sin(a) * rIn });
+        }
+        for (let i = 0; i < outer; i++) {
+          const a = -Math.PI / 2 + (Math.PI * 2 * i) / outer;
+          pts.push({ x: Math.cos(a) * rOut, y: Math.sin(a) * rOut });
+        }
+        return pts;
+      }
+    },
+    {
+      id: 'arc', name: '半圓弧形',
+      gen: (n, w, d) => {
+        const rx = w * 0.39, ry = d * 0.3;
+        return Array.from({ length: n }, (_, i) => {
+          const t = n === 1 ? 0.5 : i / (n - 1);
+          const a = Math.PI + t * Math.PI;
+          return { x: Math.cos(a) * rx, y: Math.sin(a) * ry + d * 0.18 };
+        });
+      }
+    },
+    {
+      id: 'diagonal', name: '對角線',
+      gen: (n, w, d) => Array.from({ length: n }, (_, i) => {
+        const t = n === 1 ? 0.5 : i / (n - 1);
+        return { x: -w * 0.36 + t * w * 0.72, y: -d * 0.32 + t * d * 0.64 };
+      })
+    },
+    {
+      id: 'diamond', name: '菱形',
+      gen: (n, w, d) => {
+        const rx = w * 0.34, ry = d * 0.36;
+        return Array.from({ length: n }, (_, i) => {
+          const t = (i / n) * 4;
+          if (t < 1) return { x: rx * t, y: -ry + ry * t };
+          if (t < 2) return { x: rx - rx * (t - 1), y: ry * (t - 1) };
+          if (t < 3) return { x: -rx * (t - 2), y: ry - ry * (t - 2) };
+          return { x: -rx + rx * (t - 3), y: -ry * (t - 3) };
+        });
+      }
+    },
+    {
+      id: 'grid', name: '方陣',
+      gen: (n, w, d) => {
+        const cols = Math.ceil(Math.sqrt(n * (w / d)));
+        const rows = Math.ceil(n / cols);
+        const spanX = Math.min(w * 0.72, (cols - 1) * 1.6);
+        const spanY = Math.min(d * 0.66, (rows - 1) * 1.5);
+        return Array.from({ length: n }, (_, i) => {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const cnt = r === rows - 1 ? n - r * cols : cols;
+          const rs = cnt === 1 ? 0 : (spanX * (cnt - 1)) / Math.max(1, cols - 1);
+          return {
+            x: cnt === 1 ? 0 : -rs / 2 + (rs * c) / (cnt - 1),
+            y: rows === 1 ? 0 : -spanY / 2 + (spanY * r) / (rows - 1)
+          };
+        });
+      }
+    },
+    {
+      id: 'wings', name: '兩側待機',
+      gen: (n, w, d) => {
+        const left = Math.ceil(n / 2);
+        const right = n - left;
+        const pts = [];
+        for (let i = 0; i < left; i++) {
+          const t = left === 1 ? 0.5 : i / (left - 1);
+          pts.push({ x: -w * 0.45, y: -d * 0.32 + t * d * 0.64 });
+        }
+        for (let i = 0; i < right; i++) {
+          const t = right === 1 ? 0.5 : i / (right - 1);
+          pts.push({ x: w * 0.45, y: -d * 0.32 + t * d * 0.64 });
+        }
+        return pts;
+      }
+    }
+  ];
+
+  // ── Helper ──
+  const uid = (p = 'id') => `${p}_${Math.random().toString(36).slice(2, 9)}`;
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  function makePositions(dancers, presetId, w, d) {
+    const preset = PRESETS.find(p => p.id === presetId) || PRESETS[0];
+    const pts = preset.gen(dancers.length, w, d);
+    const map = {};
+    dancers.forEach((dr, i) => {
+      map[dr.id] = { x: round2(pts[i].x), y: round2(pts[i].y) };
+    });
+    return map;
+  }
+
+  function createDemoProject() {
+    const dancers = [
+      { id: 'd1', name: 'Alice', code: 'ALI', group: 'C位', color: '#ef4444', shape: 'circle', size: 1 },
+      { id: 'd2', name: 'Ben', code: 'BEN', group: '前排', color: '#f97316', shape: 'circle', size: 1 },
+      { id: 'd3', name: 'Clara', code: 'CLA', group: '領舞', color: '#eab308', shape: 'triangle', size: 1 },
+      { id: 'd4', name: 'David', code: 'DAV', group: '後排', color: '#22c55e', shape: 'circle', size: 1 },
+      { id: 'd5', name: 'Emma', code: 'EMM', group: '前排', color: '#06b6d4', shape: 'circle', size: 1 },
+      { id: 'd6', name: 'Frank', code: 'FRA', group: '後排', color: '#3b82f6', shape: 'square', size: 1 },
+      { id: 'd7', name: 'Gaby', code: 'GAB', group: '前排', color: '#a855f7', shape: 'circle', size: 1 },
+      { id: 'd8', name: 'Hugo', code: 'HUG', group: '領舞', color: '#ec4899', shape: 'triangle', size: 1 },
+    ];
+    const w = 10, d = 6;
+    return {
+      title: '秋季成果展 — 開場舞',
+      stageWidth: w,
+      stageDepth: d,
+      bpm: 120,
+      dancers,
+      props: [],
+      formations: [
+        {
+          id: 'f1', name: '圓形開場', color: '#3b82f6', duration: 2.5, transition: 1.8, easing: 'easeInOut',
+          note: '全體面向外圍定點，等待第一拍音樂進入。',
+          positions: makePositions(dancers, 'circle', w, d),
+          curves: {}
+        },
+        {
+          id: 'f2', name: '錯位雙排', color: '#ec4899', duration: 2.5, transition: 1.8, easing: 'easeInOut',
+          note: '後排注意錯開視線空隙，避免被前排遮擋。',
+          positions: makePositions(dancers, 'staggered', w, d),
+          curves: { d1: { dx: 0.4, dy: -0.6 }, d6: { dx: -0.5, dy: 0.5 } }
+        },
+        {
+          id: 'f3', name: 'V 字展開', color: '#10b981', duration: 2.5, transition: 1.8, easing: 'easeInOut',
+          note: 'Alice 向前推進至 C 位，兩翼同步拉開。',
+          positions: makePositions(dancers, 'v', w, d),
+          curves: {}
+        },
+        {
+          id: 'f4', name: '對角線收尾', color: '#f59e0b', duration: 2.5, transition: 1.8, easing: 'easeInOut',
+          note: '順時針走成斜線，最後定格面向觀眾席。',
+          positions: makePositions(dancers, 'diagonal', w, d),
+          curves: {}
+        }
+      ]
+    };
+  }
+
+  // ── App State ──
+  let project = loadProject();
+  let history = { stack: [clone(project)], index: 0 };
+  let ui = {
+    view: '2d', // '2d' | '3d' | 'audience'
+    zoom: 1,
+    activeFormIdx: 0,
+    selectedDancers: new Set(),
+    selectedPropId: null,
+    highlightDancerId: '',
+    sidebarOpen: true,
+    activeTab: 'dancers',
+    showGrid: true,
+    snapGrid: true,
+    showGhosts: true,
+    showPaths: true,
+    showZones: true,
+    showWings: false,
+    flipStage: false,
+    playing: false,
+    loop: true,
+    speed: 1,
+    currentTime: 0,
+    rehearsal: false,
+    presetPreview: null,
+    cam: { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: 'iso' }
+  };
+
+  // Audio state
+  let audio = {
+    el: null,
+    buffer: null,
+    peaks: [],
+    name: '',
+    muted: false,
+    url: null
+  };
+
+  // Pointer interaction state
+  let drag = null;
+  let stageRect = { x: 0, y: 0, w: 100, h: 100, scale: 50 };
+  let tapTimes = [];
+
+  // DOM refs
+  const $ = (id) => document.getElementById(id);
+  const stageCanvas = $('stageCanvas');
+  const sCtx = stageCanvas.getContext('2d');
+  const waveCanvas = $('waveCanvas');
+  const wCtx = waveCanvas.getContext('2d');
+
+  // ── Persistence & Undo/Redo ──
+  function loadProject() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.dancers) && Array.isArray(parsed.formations) && parsed.formations.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return createDemoProject();
+  }
+
+  let saveTimer = null;
+  function saveProject(pushHistory = false) {
+    if (pushHistory) {
+      history.stack = history.stack.slice(0, history.index + 1);
+      history.stack.push(clone(project));
+      if (history.stack.length > 60) history.stack.shift();
+      history.index = history.stack.length - 1;
+    }
+    updateUndoButtons();
+    $('saveText').textContent = '儲存中...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+        $('saveText').textContent = '已自動儲存';
+      } catch (e) {
+        $('saveText').textContent = '儲存失敗';
+      }
+    }, 180);
+  }
+
+  function updateUndoButtons() {
+    $('btnUndo').disabled = history.index <= 0;
+    $('btnRedo').disabled = history.index >= history.stack.length - 1;
+  }
+
+  function undo() {
+    if (history.index <= 0) return;
+    history.index--;
+    project = clone(history.stack[history.index]);
+    ui.activeFormIdx = clamp(ui.activeFormIdx, 0, project.formations.length - 1);
+    saveProject(false);
+    renderAll();
+    toast('已復原');
+  }
+
+  function redo() {
+    if (history.index >= history.stack.length - 1) return;
+    history.index++;
+    project = clone(history.stack[history.index]);
+    ui.activeFormIdx = clamp(ui.activeFormIdx, 0, project.formations.length - 1);
+    saveProject(false);
+    renderAll();
+    toast('已重做');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+  }
+
+  // ── Timeline Math ──
+  function getTimelineSegments() {
+    const segs = [];
+    let t = 0;
+    project.formations.forEach((f, i) => {
+      if (i > 0) {
+        const trans = Math.max(0.2, Number(f.transition) || 1.5);
+        segs.push({ type: 'trans', fromIdx: i - 1, toIdx: i, start: t, end: t + trans, dur: trans, easing: f.easing || 'easeInOut' });
+        t += trans;
+      }
+      const hold = Math.max(0.5, Number(f.duration) || 2.0);
+      segs.push({ type: 'hold', idx: i, start: t, end: t + hold, dur: hold });
+      t += hold;
+    });
+    return { segs, total: Math.max(0.5, t) };
+  }
+
+  function getFormationStartTime(idx) {
+    const { segs } = getTimelineSegments();
+    const s = segs.find(x => x.type === 'hold' && x.idx === idx);
+    return s ? s.start : 0;
+  }
+
+  function easeFn(t, name) {
+    t = clamp(t, 0, 1);
+    if (name === 'linear') return t;
+    if (name === 'easeIn') return t * t;
+    if (name === 'easeOut') return 1 - (1 - t) * (1 - t);
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function getDancerPosAtFormation(f, dancerId) {
+    if (f && f.positions && f.positions[dancerId]) return f.positions[dancerId];
+    return { x: 0, y: 0 };
+  }
+
+  function evalQuadratic(p0, cp, p1, t) {
+    const u = 1 - t;
+    return {
+      x: u * u * p0.x + 2 * u * t * cp.x + t * t * p1.x,
+      y: u * u * p0.y + 2 * u * t * cp.y + t * t * p1.y
+    };
+  }
+
+  function getCurveControl(prevPos, currPos, curveOffset) {
+    const mx = (prevPos.x + currPos.x) / 2;
+    const my = (prevPos.y + currPos.y) / 2;
+    return { x: mx + (curveOffset?.dx || 0), y: my + (curveOffset?.dy || 0) };
+  }
+
+  function getLiveDancerPositions() {
+    if (ui.playing) {
+      const { segs, total } = getTimelineSegments();
+      const ct = clamp(ui.currentTime, 0, total);
+      const seg = segs.find(s => ct >= s.start && ct <= s.end) || segs[segs.length - 1];
+      if (!seg) return {};
+      const out = {};
+      if (seg.type === 'hold') {
+        const f = project.formations[seg.idx];
+        project.dancers.forEach(d => { out[d.id] = { ...getDancerPosAtFormation(f, d.id) }; });
+        return out;
+      } else {
+        const fA = project.formations[seg.fromIdx];
+        const fB = project.formations[seg.toIdx];
+        const p = easeFn((ct - seg.start) / seg.dur, seg.easing);
+        project.dancers.forEach(d => {
+          const p0 = getDancerPosAtFormation(fA, d.id);
+          const p1 = getDancerPosAtFormation(fB, d.id);
+          const c = fB.curves && fB.curves[d.id];
+          if (c && (Math.abs(c.dx) > 0.01 || Math.abs(c.dy) > 0.01)) {
+            out[d.id] = evalQuadratic(p0, getCurveControl(p0, p1, c), p1, p);
+          } else {
+            out[d.id] = { x: p0.x + (p1.x - p0.x) * p, y: p0.y + (p1.y - p0.y) * p };
+          }
+        });
+        return out;
+      }
+    }
+    const f = project.formations[ui.activeFormIdx] || project.formations[0];
+    const out = {};
+    project.dancers.forEach(d => { out[d.id] = { ...getDancerPosAtFormation(f, d.id) }; });
+    return out;
+  }
+
+  function detectClosePairs(posMap, threshold = 0.72) {
+    const pairs = [];
+    const ds = project.dancers;
+    for (let i = 0; i < ds.length; i++) {
+      for (let j = i + 1; j < ds.length; j++) {
+        const a = posMap[ds[i].id], b = posMap[ds[j].id];
+        if (!a || !b) continue;
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < threshold) pairs.push([ds[i], ds[j], dist]);
+      }
+    }
+    return pairs;
+  }
+
+  function formatTime(sec) {
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60);
+    const s = (sec % 60).toFixed(1).padStart(4, '0');
+    return `${m}:${s}`;
+  }
+
+  // ── 2D Coordinate Transforms ──
+  function computeStageRect(cw, ch) {
+    const padX = ui.showWings ? 76 : 46;
+    const padY = 40;
+    const totalW = project.stageWidth + (ui.showWings ? 3.2 : 0);
+    const scaleX = Math.max(10, (cw - padX * 2) / totalW);
+    const scaleY = Math.max(10, (ch - padY * 2) / project.stageDepth);
+    const scale = Math.min(scaleX, scaleY) * ui.zoom;
+    const w = project.stageWidth * scale;
+    const h = project.stageDepth * scale;
+    return { x: (cw - w) / 2, y: (ch - h) / 2, w, h, scale };
+  }
+
+  function worldToScreen(wx, wy) {
+    const fx = ui.flipStage ? -wx : wx;
+    const fy = ui.flipStage ? -wy : wy;
+    return {
+      x: stageRect.x + stageRect.w / 2 + fx * stageRect.scale,
+      y: stageRect.y + stageRect.h / 2 + fy * stageRect.scale
+    };
+  }
+
+  function screenToWorld(sx, sy) {
+    let wx = (sx - (stageRect.x + stageRect.w / 2)) / stageRect.scale;
+    let wy = (sy - (stageRect.y + stageRect.h / 2)) / stageRect.scale;
+    if (ui.flipStage) { wx = -wx; wy = -wy; }
+    return { x: wx, y: wy };
+  }
+
+  function snapVal(v) {
+    return ui.snapGrid ? Math.round(v * 2) / 2 : round2(v);
+  }
+
+  // ── Canvas Rendering ──
+  function resizeCanvasToDPR(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(1, Math.round(rect.width * dpr));
+    const ch = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    return { width: rect.width, height: rect.height, dpr };
+  }
+
+  function drawStage() {
+    const { width, height, dpr } = resizeCanvasToDPR(stageCanvas);
+    sCtx.save();
+    sCtx.scale(dpr, dpr);
+
+    // Background
+    const bgGrad = sCtx.createRadialGradient(width / 2, height * 0.42, 40, width / 2, height / 2, Math.max(width, height) * 0.72);
+    bgGrad.addColorStop(0, '#162238');
+    bgGrad.addColorStop(1, '#0b1220');
+    sCtx.fillStyle = bgGrad;
+    sCtx.fillRect(0, 0, width, height);
+
+    if (ui.view === '2d') {
+      draw2D(width, height);
+    } else {
+      draw3D(width, height);
+    }
+
+    sCtx.restore();
+  }
+
+  function draw2D(cw, ch) {
+    stageRect = computeStageRect(cw, ch);
+    const { x, y, w, h, scale } = stageRect;
+    const sw = project.stageWidth, sd = project.stageDepth;
+    const currForm = project.formations[ui.activeFormIdx] || project.formations[0];
+    const prevForm = ui.activeFormIdx > 0 ? project.formations[ui.activeFormIdx - 1] : null;
+    const livePos = getLiveDancerPositions();
+
+    // Wings
+    if (ui.showWings) {
+      const wingW = 1.6 * scale;
+      sCtx.fillStyle = 'rgba(30, 41, 59, 0.48)';
+      sCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      sCtx.setLineDash([5, 4]);
+      sCtx.fillRect(x - wingW, y, wingW, h);
+      sCtx.strokeRect(x - wingW, y, wingW, h);
+      sCtx.fillRect(x + w, y, wingW, h);
+      sCtx.strokeRect(x + w, y, wingW, h);
+      sCtx.setLineDash([]);
+      sCtx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+      sCtx.font = '600 10px sans-serif';
+      sCtx.textAlign = 'center';
+      sCtx.save();
+      sCtx.translate(x - wingW / 2, y + h / 2);
+      sCtx.rotate(-Math.PI / 2);
+      sCtx.fillText('側台待機 WING', 0, 4);
+      sCtx.restore();
+      sCtx.save();
+      sCtx.translate(x + w + wingW / 2, y + h / 2);
+      sCtx.rotate(Math.PI / 2);
+      sCtx.fillText('側台待機 WING', 0, 4);
+      sCtx.restore();
+    }
+
+    // Stage floor
+    sCtx.fillStyle = '#131d31';
+    sCtx.beginPath();
+    sCtx.roundRect(x, y, w, h, 8);
+    sCtx.fill();
+
+    // Footlight edge on downstage
+    const frontY = ui.flipStage ? y : y + h;
+    sCtx.strokeStyle = '#3b82f6';
+    sCtx.lineWidth = 3;
+    sCtx.beginPath();
+    sCtx.moveTo(x + 8, frontY);
+    sCtx.lineTo(x + w - 8, frontY);
+    sCtx.stroke();
+
+    // Grid
+    if (ui.showGrid) {
+      sCtx.save();
+      sCtx.beginPath();
+      sCtx.roundRect(x, y, w, h, 8);
+      sCtx.clip();
+      for (let gx = -Math.floor(sw / 2); gx <= Math.ceil(sw / 2); gx += 0.5) {
+        const isMajor = Math.abs(gx % 1) < 0.001;
+        const isCenter = Math.abs(gx) < 0.001;
+        const p = worldToScreen(gx, 0);
+        sCtx.strokeStyle = isCenter ? 'rgba(96, 165, 250, 0.42)' : (isMajor ? 'rgba(148, 163, 184, 0.22)' : 'rgba(148, 163, 184, 0.08)');
+        sCtx.lineWidth = isCenter ? 1.5 : 1;
+        sCtx.beginPath();
+        sCtx.moveTo(p.x, y);
+        sCtx.lineTo(p.x, y + h);
+        sCtx.stroke();
+      }
+      for (let gy = -Math.floor(sd / 2); gy <= Math.ceil(sd / 2); gy += 0.5) {
+        const isMajor = Math.abs(gy % 1) < 0.001;
+        const isCenter = Math.abs(gy) < 0.001;
+        const p = worldToScreen(0, gy);
+        sCtx.strokeStyle = isCenter ? 'rgba(96, 165, 250, 0.42)' : (isMajor ? 'rgba(148, 163, 184, 0.22)' : 'rgba(148, 163, 184, 0.08)');
+        sCtx.lineWidth = isCenter ? 1.5 : 1;
+        sCtx.beginPath();
+        sCtx.moveTo(x, p.y);
+        sCtx.lineTo(x + w, p.y);
+        sCtx.stroke();
+      }
+
+      // Meter tick labels
+      sCtx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      sCtx.font = '600 10px ui-monospace, monospace';
+      sCtx.textAlign = 'center';
+      const maxTick = Math.ceil(sw / 2) - 1;
+      for (let gx = -maxTick; gx <= maxTick; gx++) {
+        if (gx === 0) continue;
+        const p = worldToScreen(gx, 0);
+        sCtx.fillText(`${Math.abs(gx)}`, p.x, (ui.flipStage ? y + 13 : y + h - 7));
+      }
+      sCtx.restore();
+    }
+
+    // Zone labels
+    if (ui.showZones) {
+      sCtx.fillStyle = 'rgba(148, 163, 184, 0.26)';
+      sCtx.font = '700 10px sans-serif';
+      sCtx.textAlign = 'center';
+      const labels = [
+        { wx: -sw * 0.34, wy: -sd * 0.36, t: '上左 / 後右' },
+        { wx: 0, wy: -sd * 0.36, t: '後中 (UC)' },
+        { wx: sw * 0.34, wy: -sd * 0.36, t: '上右 / 後左' },
+        { wx: 0, wy: 0.04, t: '舞台中心 (C)' },
+        { wx: -sw * 0.34, wy: sd * 0.38, t: '前左 (DR)' },
+        { wx: 0, wy: sd * 0.38, t: '前中 (DC)' },
+        { wx: sw * 0.34, wy: sd * 0.38, t: '前右 (DL)' },
+      ];
+      labels.forEach(l => {
+        const p = worldToScreen(l.wx, l.wy);
+        sCtx.fillText(l.t, p.x, p.y);
+      });
+    }
+
+    // Stage border
+    sCtx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+    sCtx.lineWidth = 1.5;
+    sCtx.beginPath();
+    sCtx.roundRect(x, y, w, h, 8);
+    sCtx.stroke();
+
+    // Props
+    project.props.forEach(prop => drawProp2D(prop));
+
+    // Paths & Ghosts (when not dragging preset preview)
+    if (!ui.playing && prevForm && (ui.showPaths || ui.showGhosts)) {
+      project.dancers.forEach(d => {
+        const p0 = getDancerPosAtFormation(prevForm, d.id);
+        const p1 = getDancerPosAtFormation(currForm, d.id);
+        const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        if (dist < 0.08) return;
+        const s0 = worldToScreen(p0.x, p0.y);
+        const s1 = worldToScreen(p1.x, p1.y);
+        const cpW = getCurveControl(p0, p1, currForm.curves && currForm.curves[d.id]);
+        const sCp = worldToScreen(cpW.x, cpW.y);
+        const isHL = ui.highlightDancerId === d.id || ui.selectedDancers.has(d.id);
+
+        if (ui.showPaths) {
+          sCtx.save();
+          sCtx.strokeStyle = isHL ? d.color : hexAlpha(d.color, 0.55);
+          sCtx.lineWidth = isHL ? 2.6 : 1.7;
+          sCtx.setLineDash([6, 4]);
+          sCtx.beginPath();
+          sCtx.moveTo(s0.x, s0.y);
+          sCtx.quadraticCurveTo(sCp.x, sCp.y, s1.x, s1.y);
+          sCtx.stroke();
+          sCtx.setLineDash([]);
+
+          // Arrowhead near target
+          const endPt = evalQuadratic(s0, sCp, s1, 0.78);
+          const endPt2 = evalQuadratic(s0, sCp, s1, 0.85);
+          const ang = Math.atan2(endPt2.y - endPt.y, endPt2.x - endPt.x);
+          sCtx.fillStyle = isHL ? d.color : hexAlpha(d.color, 0.7);
+          sCtx.beginPath();
+          sCtx.moveTo(endPt2.x, endPt2.y);
+          sCtx.lineTo(endPt2.x - Math.cos(ang - 0.55) * 7, endPt2.y - Math.sin(ang - 0.55) * 7);
+          sCtx.lineTo(endPt2.x - Math.cos(ang + 0.55) * 7, endPt2.y - Math.sin(ang + 0.55) * 7);
+          sCtx.closePath();
+          sCtx.fill();
+
+          // Draggable curve handle dot (on hover/selected or subtly for all)
+          const mid = evalQuadratic(s0, sCp, s1, 0.5);
+          sCtx.fillStyle = isHL ? '#fff' : hexAlpha(d.color, 0.8);
+          sCtx.strokeStyle = d.color;
+          sCtx.lineWidth = 1.6;
+          sCtx.beginPath();
+          sCtx.arc(mid.x, mid.y, isHL ? 5 : 3.5, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.stroke();
+          sCtx.restore();
+        }
+
+        if (ui.showGhosts) {
+          sCtx.save();
+          sCtx.globalAlpha = 0.28;
+          drawDancerShape2D(s0.x, s0.y, d, 13 * (d.size || 1) * clamp(scale / 58, 0.75, 1.25), true);
+          sCtx.restore();
+        }
+      });
+    }
+
+    // Preset live hover preview
+    if (ui.presetPreview && !ui.playing) {
+      const targets = ui.selectedDancers.size >= 2
+        ? project.dancers.filter(d => ui.selectedDancers.has(d.id))
+        : project.dancers;
+      const pts = ui.presetPreview.gen(targets.length, sw, sd);
+      sCtx.save();
+      targets.forEach((d, i) => {
+        const sp = worldToScreen(pts[i].x, pts[i].y);
+        sCtx.strokeStyle = 'rgba(96, 165, 250, 0.9)';
+        sCtx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+        sCtx.lineWidth = 2;
+        sCtx.setLineDash([4, 3]);
+        sCtx.beginPath();
+        sCtx.arc(sp.x, sp.y, 17, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.stroke();
+        sCtx.setLineDash([]);
+        sCtx.fillStyle = '#bfdbfe';
+        sCtx.font = '700 10px sans-serif';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.fillText(d.code, sp.x, sp.y);
+      });
+      sCtx.restore();
+    }
+
+    // Collision / close proximity alert
+    const closePairs = detectClosePairs(livePos);
+    const colEl = $('hudCollision');
+    if (closePairs.length > 0) {
+      colEl.style.display = 'inline-flex';
+      colEl.textContent = `距離過近：${closePairs[0][0].name} ↔ ${closePairs[0][1].name} (${closePairs[0][2].toFixed(2)}m)`;
+      closePairs.forEach(([a, b]) => {
+        const pa = worldToScreen(livePos[a.id].x, livePos[a.id].y);
+        const pb = worldToScreen(livePos[b.id].x, livePos[b.id].y);
+        sCtx.save();
+        sCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        sCtx.lineWidth = 2;
+        sCtx.setLineDash([3, 3]);
+        sCtx.beginPath();
+        sCtx.arc((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, Math.max(24, Math.hypot(pa.x - pb.x, pa.y - pb.y) / 2 + 12), 0, Math.PI * 2);
+        sCtx.stroke();
+        sCtx.restore();
+      });
+    } else {
+      colEl.style.display = 'none';
+    }
+
+    // Smart alignment guide while dragging
+    if (drag && drag.type === 'dancer' && drag.guideX !== null) {
+      const p = worldToScreen(drag.guideX, 0);
+      sCtx.save();
+      sCtx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      sCtx.lineWidth = 1;
+      sCtx.setLineDash([4, 4]);
+      sCtx.beginPath();
+      sCtx.moveTo(p.x, y);
+      sCtx.lineTo(p.x, y + h);
+      sCtx.stroke();
+      sCtx.restore();
+    }
+
+    // Dancers
+    const baseR = clamp(scale * 0.29, 13, 24);
+    project.dancers.forEach(d => {
+      const pos = livePos[d.id] || { x: 0, y: 0 };
+      const sp = worldToScreen(pos.x, pos.y);
+      const r = baseR * (d.size || 1);
+      const isSelected = ui.selectedDancers.has(d.id);
+      const isHL = ui.highlightDancerId === d.id;
+
+      // Dim others slightly when Highlight Me is active
+      sCtx.save();
+      if (ui.highlightDancerId && !isHL) sCtx.globalAlpha = 0.42;
+
+      if (isHL) {
+        const pulse = 1 + Math.sin(performance.now() / 220) * 0.14;
+        const glow = sCtx.createRadialGradient(sp.x, sp.y, r * 0.5, sp.x, sp.y, r * 2.1 * pulse);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.65)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        sCtx.fillStyle = glow;
+        sCtx.beginPath();
+        sCtx.arc(sp.x, sp.y, r * 2.1 * pulse, 0, Math.PI * 2);
+        sCtx.fill();
+      }
+      if (isSelected) {
+        sCtx.strokeStyle = '#60a5fa';
+        sCtx.lineWidth = 2.6;
+        sCtx.beginPath();
+        sCtx.arc(sp.x, sp.y, r + 6, 0, Math.PI * 2);
+        sCtx.stroke();
+      }
+
+      drawDancerShape2D(sp.x, sp.y, d, r, false);
+      sCtx.restore();
+    });
+
+    // Marquee selection box
+    if (drag && drag.type === 'marquee') {
+      const rx = Math.min(drag.x0, drag.x1);
+      const ry = Math.min(drag.y0, drag.y1);
+      const rw = Math.abs(drag.x1 - drag.x0);
+      const rh = Math.abs(drag.y1 - drag.y0);
+      sCtx.save();
+      sCtx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+      sCtx.strokeStyle = 'rgba(96, 165, 250, 0.85)';
+      sCtx.lineWidth = 1.5;
+      sCtx.fillRect(rx, ry, rw, rh);
+      sCtx.strokeRect(rx, ry, rw, rh);
+      sCtx.restore();
+    }
+  }
+
+  function drawDancerShape2D(cx, cy, d, r, isGhost) {
+    sCtx.save();
+    sCtx.fillStyle = d.color;
+    sCtx.strokeStyle = isGhost ? '#94a3b8' : 'rgba(255,255,255,0.88)';
+    sCtx.lineWidth = isGhost ? 1.2 : 2;
+    if (!isGhost) {
+      sCtx.shadowColor = 'rgba(0,0,0,0.42)';
+      sCtx.shadowBlur = 8;
+      sCtx.shadowOffsetY = 2;
+    }
+
+    sCtx.beginPath();
+    if (d.shape === 'square') {
+      sCtx.roundRect(cx - r * 0.9, cy - r * 0.9, r * 1.8, r * 1.8, 5);
+    } else if (d.shape === 'triangle') {
+      const s = r * 1.18;
+      sCtx.moveTo(cx, cy - s * 0.95);
+      sCtx.lineTo(cx + s * 0.96, cy + s * 0.78);
+      sCtx.lineTo(cx - s * 0.96, cy + s * 0.78);
+      sCtx.closePath();
+    } else {
+      sCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    }
+    sCtx.fill();
+    sCtx.shadowColor = 'transparent';
+    sCtx.stroke();
+
+    if (!isGhost) {
+      sCtx.fillStyle = isLightColor(d.color) ? '#0f172a' : '#ffffff';
+      const fontRatio = d.shape === 'triangle' ? 0.44 : 0.56;
+      sCtx.font = `800 ${Math.max(8, Math.round(r * fontRatio))}px sans-serif`;
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const yOff = d.shape === 'triangle' ? r * 0.34 : 0.5;
+      sCtx.fillText(d.code.slice(0, 3).toUpperCase(), cx, cy + yOff);
+    }
+    sCtx.restore();
+  }
+
+  function isLightColor(hex) {
+    const c = (hex || '#3b82f6').replace('#', '');
+    const full = c.length === 3 ? c.split('').map(x => x + x).join('') : c;
+    const n = parseInt(full, 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 168;
+  }
+
+  function drawProp2D(p) {
+    const sp = worldToScreen(p.x, p.y);
+    const pw = p.w * stageRect.scale;
+    const pd = p.d * stageRect.scale;
+    const isSel = ui.selectedPropId === p.id;
+    sCtx.save();
+    sCtx.translate(sp.x, sp.y);
+    sCtx.rotate((p.rot || 0) * Math.PI / 180);
+    sCtx.fillStyle = p.color || '#475569';
+    sCtx.strokeStyle = isSel ? '#60a5fa' : 'rgba(255,255,255,0.45)';
+    sCtx.lineWidth = isSel ? 2.5 : 1.2;
+    sCtx.beginPath();
+    sCtx.roundRect(-pw / 2, -pd / 2, pw, pd, 4);
+    sCtx.fill();
+    sCtx.stroke();
+    sCtx.fillStyle = 'rgba(255,255,255,0.9)';
+    sCtx.font = '600 10px sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText(p.label, 0, 0);
+    sCtx.restore();
+  }
+
+  // ── 3D & Audience View Projection ──
+  function draw3D(cw, ch) {
+    const sw = project.stageWidth, sd = project.stageDepth;
+    const yaw = ui.cam.yaw, pitch = ui.cam.pitch, dist = ui.cam.dist;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const focal = Math.min(cw, ch) * 1.15 * ui.zoom;
+    const targetY = 0.65;
+
+    function proj(wx, wy, wz) {
+      const x0 = wx, y0 = wy - targetY, z0 = wz;
+      // Rotate Y by -yaw
+      const x1 = x0 * cy - z0 * sy;
+      const z1 = x0 * sy + z0 * cy;
+      // Rotate X by -pitch
+      const y2 = y0 * cp - z1 * sp;
+      const z2 = y0 * sp + z1 * cp;
+      const camZ = dist - z2;
+      if (camZ < 0.8) return null;
+      const s = focal / camZ;
+      return { x: cw / 2 + x1 * s, y: ch / 2 - y2 * s, s, z: camZ };
+    }
+
+    function poly(pts, fill, stroke, lw = 1) {
+      const ps = pts.map(p => proj(p[0], p[1], p[2]));
+      if (ps.some(p => !p)) return;
+      sCtx.beginPath();
+      ps.forEach((p, i) => i === 0 ? sCtx.moveTo(p.x, p.y) : sCtx.lineTo(p.x, p.y));
+      sCtx.closePath();
+      if (fill) { sCtx.fillStyle = fill; sCtx.fill(); }
+      if (stroke) { sCtx.strokeStyle = stroke; sCtx.lineWidth = lw; sCtx.stroke(); }
+    }
+
+    const hw = sw / 2, hd = sd / 2;
+    const currForm = project.formations[ui.activeFormIdx] || project.formations[0];
+
+    // Stage spotlight halo behind backdrop
+    const backMid = proj(0, 1.8, -hd);
+    if (backMid) {
+      const spot = sCtx.createRadialGradient(backMid.x, backMid.y, 10, backMid.x, backMid.y, 260);
+      spot.addColorStop(0, hexAlpha(currForm.color || '#3b82f6', 0.24));
+      spot.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      sCtx.fillStyle = spot;
+      sCtx.fillRect(0, 0, cw, ch);
+    }
+
+    // LED Backdrop wall
+    const wallH = 3.85;
+    poly([[-hw, 0, -hd], [hw, 0, -hd], [hw, wallH, -hd], [-hw, wallH, -hd]],
+      'rgba(15, 23, 42, 0.92)', hexAlpha(currForm.color || '#3b82f6', 0.52), 1.8);
+    const ledText = proj(0, wallH * 0.8, -hd + 0.02);
+    if (ledText) {
+      sCtx.save();
+      sCtx.fillStyle = hexAlpha(currForm.color || '#60a5fa', 0.72);
+      sCtx.font = `700 ${clamp(ledText.s * 0.38, 12, 24)}px sans-serif`;
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      sCtx.fillText(currForm.name, ledText.x, ledText.y);
+      sCtx.restore();
+    }
+
+    // Stage deck thickness
+    const deckH = 0.48;
+    poly([[-hw, -deckH, hd], [hw, -deckH, hd], [hw, 0, hd], [-hw, 0, hd]], '#1e293b', '#334155', 1);
+    poly([[-hw, -deckH, -hd], [-hw, -deckH, hd], [-hw, 0, hd], [-hw, 0, -hd]], '#172033', '#334155', 1);
+    poly([[hw, -deckH, -hd], [hw, -deckH, hd], [hw, 0, hd], [hw, 0, -hd]], '#172033', '#334155', 1);
+
+    // Stage floor surface
+    poly([[-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd]], '#141e33', 'rgba(148,163,184,0.45)', 1.5);
+
+    // Footlight bar
+    const fl1 = proj(-hw + 0.2, 0.02, hd);
+    const fl2 = proj(hw - 0.2, 0.02, hd);
+    if (fl1 && fl2) {
+      sCtx.strokeStyle = '#3b82f6';
+      sCtx.lineWidth = 3;
+      sCtx.beginPath();
+      sCtx.moveTo(fl1.x, fl1.y);
+      sCtx.lineTo(fl2.x, fl2.y);
+      sCtx.stroke();
+    }
+
+    // Grid lines on deck
+    if (ui.showGrid) {
+      for (let gx = -Math.floor(hw); gx <= Math.floor(hw); gx++) {
+        const a = proj(gx, 0.01, -hd);
+        const b = proj(gx, 0.01, hd);
+        if (!a || !b) continue;
+        sCtx.strokeStyle = gx === 0 ? 'rgba(96,165,250,0.4)' : 'rgba(148,163,184,0.16)';
+        sCtx.lineWidth = gx === 0 ? 1.5 : 1;
+        sCtx.beginPath(); sCtx.moveTo(a.x, a.y); sCtx.lineTo(b.x, b.y); sCtx.stroke();
+      }
+      for (let gz = -Math.floor(hd); gz <= Math.floor(hd); gz++) {
+        const a = proj(-hw, 0.01, gz);
+        const b = proj(hw, 0.01, gz);
+        if (!a || !b) continue;
+        sCtx.strokeStyle = gz === 0 ? 'rgba(96,165,250,0.4)' : 'rgba(148,163,184,0.16)';
+        sCtx.lineWidth = gz === 0 ? 1.5 : 1;
+        sCtx.beginPath(); sCtx.moveTo(a.x, a.y); sCtx.lineTo(b.x, b.y); sCtx.stroke();
+      }
+    }
+
+    // Transition paths on floor
+    const prevForm = ui.activeFormIdx > 0 ? project.formations[ui.activeFormIdx - 1] : null;
+    if (!ui.playing && prevForm && ui.showPaths) {
+      project.dancers.forEach(d => {
+        const p0 = getDancerPosAtFormation(prevForm, d.id);
+        const p1 = getDancerPosAtFormation(currForm, d.id);
+        if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.08) return;
+        const cpW = getCurveControl(p0, p1, currForm.curves && currForm.curves[d.id]);
+        sCtx.save();
+        sCtx.strokeStyle = hexAlpha(d.color, 0.65);
+        sCtx.lineWidth = 2;
+        sCtx.setLineDash([5, 4]);
+        sCtx.beginPath();
+        for (let k = 0; k <= 14; k++) {
+          const pt = evalQuadratic(p0, cpW, p1, k / 14);
+          const spPt = proj(pt.x, 0.03, pt.y);
+          if (!spPt) continue;
+          if (k === 0) sCtx.moveTo(spPt.x, spPt.y);
+          else sCtx.lineTo(spPt.x, spPt.y);
+        }
+        sCtx.stroke();
+        sCtx.restore();
+      });
+    }
+
+    // Collect drawable 3D objects sorted back-to-front
+    const items = [];
+    const livePos = getLiveDancerPositions();
+    project.dancers.forEach(d => {
+      const p = livePos[d.id] || { x: 0, y: 0 };
+      const foot = proj(p.x, 0, p.y);
+      if (foot) items.push({ type: 'dancer', d, p, z: foot.z });
+    });
+    project.props.forEach(pr => {
+      const center = proj(pr.x, 0.35, pr.y);
+      if (center) items.push({ type: 'prop', pr, z: center.z });
+    });
+    items.sort((a, b) => b.z - a.z);
+
+    items.forEach(it => {
+      if (it.type === 'prop') {
+        const pr = it.pr;
+        const h = pr.type === 'platform' ? 0.38 : (pr.type === 'table' ? 0.78 : (pr.type === 'mic' ? 1.45 : 0.65));
+        const pw = pr.w / 2, pd = pr.d / 2;
+        const col = pr.color || '#475569';
+        poly([[pr.x - pw, 0, pr.y + pd], [pr.x + pw, 0, pr.y + pd], [pr.x + pw, h, pr.y + pd], [pr.x - pw, h, pr.y + pd]], col, 'rgba(255,255,255,0.3)');
+        poly([[pr.x - pw, h, pr.y - pd], [pr.x + pw, h, pr.y - pd], [pr.x + pw, h, pr.y + pd], [pr.x - pw, h, pr.y + pd]], lightenHex(col, 24), 'rgba(255,255,255,0.45)');
+        const lbl = proj(pr.x, h + 0.12, pr.y);
+        if (lbl) {
+          sCtx.fillStyle = '#e2e8f0';
+          sCtx.font = '600 10px sans-serif';
+          sCtx.textAlign = 'center';
+          sCtx.fillText(pr.label, lbl.x, lbl.y);
+        }
+      } else {
+        const { d, p } = it;
+        const foot = proj(p.x, 0, p.y);
+        const shoulder = proj(p.x, 1.32, p.y);
+        const head = proj(p.x, 1.56, p.y);
+        const label = proj(p.x, 1.94, p.y);
+        if (!foot || !shoulder || !head) return;
+        const scale = d.size || 1;
+        const rad = clamp(foot.s * 0.28 * scale, 7, 36);
+        const isHL = ui.highlightDancerId === d.id;
+
+        sCtx.save();
+        if (ui.highlightDancerId && !isHL) sCtx.globalAlpha = 0.36;
+
+        // Ground shadow ring
+        sCtx.fillStyle = 'rgba(0,0,0,0.42)';
+        sCtx.beginPath();
+        sCtx.ellipse(foot.x, foot.y, rad * 1.15, rad * 0.42, 0, 0, Math.PI * 2);
+        sCtx.fill();
+
+        // Highlight halo on floor
+        if (isHL) {
+          sCtx.strokeStyle = '#fbbf24';
+          sCtx.lineWidth = 3;
+          sCtx.beginPath();
+          sCtx.ellipse(foot.x, foot.y, rad * 1.8, rad * 0.65, 0, 0, Math.PI * 2);
+          sCtx.stroke();
+        }
+
+        // Body silhouette
+        const bodyH = Math.max(12, foot.y - shoulder.y);
+        const grad = sCtx.createLinearGradient(foot.x - rad, shoulder.y, foot.x + rad, shoulder.y);
+        grad.addColorStop(0, d.color);
+        grad.addColorStop(0.45, lightenHex(d.color, 26));
+        grad.addColorStop(1, darkenHex(d.color, 22));
+        sCtx.fillStyle = grad;
+        sCtx.strokeStyle = 'rgba(255,255,255,0.55)';
+        sCtx.lineWidth = 1.2;
+        sCtx.beginPath();
+        sCtx.roundRect(foot.x - rad * 0.78, shoulder.y, rad * 1.56, bodyH, [rad * 0.6, rad * 0.6, 5, 5]);
+        sCtx.fill();
+        sCtx.stroke();
+
+        // Head
+        const headR = rad * 0.56;
+        sCtx.fillStyle = lightenHex(d.color, 36);
+        sCtx.beginPath();
+        sCtx.arc(head.x, head.y, headR, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.stroke();
+
+        // Floating badge
+        if (label) {
+          sCtx.fillStyle = isHL ? '#fbbf24' : 'rgba(15, 23, 42, 0.85)';
+          const bw = Math.max(28, rad * 1.7);
+          const bh = 16;
+          sCtx.beginPath();
+          sCtx.roundRect(label.x - bw / 2, label.y - bh / 2, bw, bh, 5);
+          sCtx.fill();
+          sCtx.fillStyle = isHL ? '#0f172a' : '#fff';
+          sCtx.font = '800 9.5px sans-serif';
+          sCtx.textAlign = 'center';
+          sCtx.textBaseline = 'middle';
+          sCtx.fillText(d.code.slice(0, 3).toUpperCase(), label.x, label.y + 0.5);
+        }
+        sCtx.restore();
+      }
+    });
+  }
+
+  function hexAlpha(hex, a) {
+    const c = (hex || '#3b82f6').replace('#', '');
+    const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  }
+  function lightenHex(hex, amt) {
+    const c = (hex || '#3b82f6').replace('#', '');
+    const n = parseInt(c, 16);
+    const r = clamp((n >> 16) + amt, 0, 255);
+    const g = clamp(((n >> 8) & 255) + amt, 0, 255);
+    const b = clamp((n & 255) + amt, 0, 255);
+    return `rgb(${r},${g},${b})`;
+  }
+  function darkenHex(hex, amt) { return lightenHex(hex, -amt); }
+
+  // ── Waveform Rendering ──
+  function drawWaveform() {
+    const { width, height, dpr } = resizeCanvasToDPR(waveCanvas);
+    wCtx.save();
+    wCtx.scale(dpr, dpr);
+    wCtx.clearRect(0, 0, width, height);
+
+    const { segs, total } = getTimelineSegments();
+
+    // Background colored segments by formation
+    segs.forEach(s => {
+      const x0 = (s.start / total) * width;
+      const x1 = (s.end / total) * width;
+      if (s.type === 'hold') {
+        const f = project.formations[s.idx];
+        wCtx.fillStyle = hexAlpha(f.color || '#3b82f6', 0.14);
+        wCtx.fillRect(x0, 0, x1 - x0, height);
+      } else {
+        wCtx.fillStyle = 'rgba(148, 163, 184, 0.12)';
+        wCtx.fillRect(x0, 0, x1 - x0, height);
+      }
+    });
+
+    // Bars (real audio peaks or procedural BPM waveform)
+    const bars = Math.max(40, Math.floor(width / 4));
+    const step = width / bars;
+    for (let i = 0; i < bars; i++) {
+      const t = (i / bars) * total;
+      const seg = segs.find(s => t >= s.start && t <= s.end);
+      const col = seg && seg.type === 'hold' ? (project.formations[seg.idx].color || '#3b82f6') : '#94a3b8';
+      let amp = 0.25;
+      if (audio.peaks.length > 0) {
+        const idx = Math.floor((i / bars) * audio.peaks.length);
+        amp = audio.peaks[idx] || 0.1;
+      } else {
+        const beat = (t * project.bpm) / 60;
+        amp = 0.22 + 0.55 * Math.abs(Math.sin(beat * Math.PI)) * (0.65 + 0.35 * Math.sin(i * 0.43));
+      }
+      const bh = Math.max(3, amp * (height - 6));
+      wCtx.fillStyle = hexAlpha(col, t <= ui.currentTime ? 0.92 : 0.48);
+      wCtx.fillRect(i * step + 1, (height - bh) / 2, Math.max(1.5, step - 2), bh);
+    }
+
+    // Playhead
+    const px = clamp((ui.currentTime / total) * width, 0, width);
+    wCtx.strokeStyle = '#0f172a';
+    wCtx.lineWidth = 2;
+    wCtx.beginPath();
+    wCtx.moveTo(px, 0);
+    wCtx.lineTo(px, height);
+    wCtx.stroke();
+
+    wCtx.restore();
+  }
+
+  // ── UI Renderers ──
+  function renderFormationThumb(canvas, form) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    project.dancers.forEach(d => {
+      const p = getDancerPosAtFormation(form, d.id);
+      const sx = ((p.x / project.stageWidth) + 0.5) * (w - 14) + 7;
+      const sy = ((p.y / project.stageDepth) + 0.5) * (h - 12) + 6;
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function renderTimeline() {
+    const strip = $('formationStrip');
+    strip.innerHTML = '';
+    project.formations.forEach((f, idx) => {
+      if (idx > 0) {
+        const pill = document.createElement('div');
+        pill.className = 'trans-pill';
+        pill.textContent = `→ ${Number(f.transition || 1.5).toFixed(1)}s`;
+        strip.appendChild(pill);
+      }
+      const card = document.createElement('div');
+      card.className = 'f-card' + (idx === ui.activeFormIdx ? ' active' : '');
+      card.draggable = true;
+      card.innerHTML = `
+        <div class="f-card-bar" style="background:${f.color || '#3b82f6'}"></div>
+        <canvas class="f-card-thumb" width="118" height="54"></canvas>
+        <div class="f-card-body">
+          <span class="f-card-name">${escapeHtml(f.name)}</span>
+          <span class="f-card-dur">${Number(f.duration).toFixed(1)}s</span>
+        </div>
+      `;
+      renderFormationThumb(card.querySelector('canvas'), f);
+      card.addEventListener('click', () => {
+        ui.activeFormIdx = idx;
+        ui.currentTime = getFormationStartTime(idx);
+        renderAll();
+      });
+      card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', String(idx)));
+      card.addEventListener('dragover', e => e.preventDefault());
+      card.addEventListener('drop', e => {
+        e.preventDefault();
+        const from = Number(e.dataTransfer.getData('text/plain'));
+        if (isNaN(from) || from === idx) return;
+        const [moved] = project.formations.splice(from, 1);
+        project.formations.splice(idx, 0, moved);
+        ui.activeFormIdx = idx;
+        saveProject(true);
+        renderAll();
+      });
+      strip.appendChild(card);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-f-btn';
+    addBtn.innerHTML = '<span style="font-size:18px;line-height:1;">＋</span>新增隊型';
+    addBtn.addEventListener('click', () => addFormation());
+    strip.appendChild(addBtn);
+
+    renderFormationActionBar();
+    updateTimecode();
+    drawWaveform();
+  }
+
+  function renderFormationActionBar() {
+    const f = project.formations[ui.activeFormIdx];
+    if (!f) return;
+    $('faDot').style.background = f.color || '#3b82f6';
+    $('faName').textContent = f.name;
+    $('faIndex').textContent = `(${ui.activeFormIdx + 1}/${project.formations.length})`;
+    $('faDuration').value = f.duration;
+    $('faTransition').value = f.transition || 1.5;
+    $('faEasing').value = f.easing || 'easeInOut';
+    $('faNote').value = f.note || '';
+    $('faTransWrap').style.display = ui.activeFormIdx === 0 ? 'none' : 'inline-flex';
+    $('faEasingWrap').style.display = ui.activeFormIdx === 0 ? 'none' : 'inline-flex';
+    $('btnDelForm').disabled = project.formations.length <= 1;
+    $('rehFormTitle').textContent = `${f.name} · ${ui.activeFormIdx + 1}/${project.formations.length}`;
+  }
+
+  function renderDancers() {
+    $('dancerCount').textContent = project.dancers.length;
+    const list = $('dancerList');
+    list.innerHTML = '';
+
+    // Highlight dropdown in Rehearsal HUD
+    const rehSel = $('rehHighlight');
+    const prevVal = rehSel.value;
+    rehSel.innerHTML = '<option value="">不特別追蹤</option>' + project.dancers.map(d =>
+      `<option value="${d.id}">追蹤：${escapeHtml(d.name)} (${d.code})</option>`
+    ).join('');
+    rehSel.value = ui.highlightDancerId || prevVal || '';
+
+    // Inspector for single selected dancer
+    const insp = $('dancerInspector');
+    if (ui.selectedDancers.size === 1) {
+      const id = [...ui.selectedDancers][0];
+      const d = project.dancers.find(x => x.id === id);
+      if (d) {
+        insp.innerHTML = `
+          <div class="edit-box">
+            <div class="panel-header">
+              <span class="panel-title">編輯舞者</span>
+              <button class="pill-btn danger" id="btnDelDancer" style="height:24px;padding:0 7px;font-size:11px;">刪除</button>
+            </div>
+            <div class="form-row">
+              <div class="field"><label>姓名</label><input id="edDName" value="${escapeAttr(d.name)}" /></div>
+              <div class="field"><label>舞台簡碼 (3字)</label><input id="edDCode" maxlength="3" value="${escapeAttr(d.code)}" /></div>
+            </div>
+            <div class="form-row">
+              <div class="field"><label>分組</label><input id="edDGroup" value="${escapeAttr(d.group || '')}" /></div>
+              <div class="field"><label>圖形</label>
+                <select id="edDShape">
+                  <option value="circle" ${d.shape === 'circle' ? 'selected' : ''}>圓形</option>
+                  <option value="square" ${d.shape === 'square' ? 'selected' : ''}>方形</option>
+                  <option value="triangle" ${d.shape === 'triangle' ? 'selected' : ''}>三角形</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>顏色</label>
+              <div class="color-row">
+                ${PALETTE.map(c => `<button class="color-chip ${d.color === c ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+        $('edDName').oninput = e => { d.name = e.target.value; saveProject(false); renderDancerRowsOnly(); drawStage(); };
+        $('edDCode').oninput = e => { d.code = e.target.value.toUpperCase(); saveProject(false); renderDancerRowsOnly(); drawStage(); };
+        $('edDGroup').oninput = e => { d.group = e.target.value; saveProject(false); renderDancerRowsOnly(); };
+        $('edDShape').onchange = e => { d.shape = e.target.value; saveProject(true); renderDancers(); drawStage(); };
+        insp.querySelectorAll('.color-chip').forEach(btn => {
+          btn.onclick = () => { d.color = btn.dataset.color; saveProject(true); renderDancers(); renderTimeline(); drawStage(); };
+        });
+        $('btnDelDancer').onclick = () => {
+          if (project.dancers.length <= 1) return toast('至少需保留一位舞者');
+          project.dancers = project.dancers.filter(x => x.id !== d.id);
+          project.formations.forEach(f => { delete f.positions[d.id]; if (f.curves) delete f.curves[d.id]; });
+          ui.selectedDancers.clear();
+          if (ui.highlightDancerId === d.id) ui.highlightDancerId = '';
+          saveProject(true);
+          renderAll();
+        };
+      }
+    } else {
+      insp.innerHTML = '';
+    }
+
+    renderDancerRowsOnly();
+    updateSelectionUI();
+  }
+
+  function renderDancerRowsOnly() {
+    const list = $('dancerList');
+    list.innerHTML = '';
+    project.dancers.forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'dancer-card' + (ui.selectedDancers.has(d.id) ? ' selected' : '');
+      const isHL = ui.highlightDancerId === d.id;
+      card.innerHTML = `
+        <div class="dancer-swatch ${d.shape}" style="background:${d.color}">${escapeHtml(d.code.slice(0, 3).toUpperCase())}</div>
+        <div class="dancer-info">
+          <div class="dancer-name">${escapeHtml(d.name)}</div>
+          <div class="dancer-meta">${escapeHtml(d.group || '未分組')}</div>
+        </div>
+        <div class="dancer-actions">
+          <button class="mini-icon-btn ${isHL ? 'highlight-on' : ''}" title="追蹤我 (Highlight me)">★</button>
+        </div>
+      `;
+      card.addEventListener('click', e => {
+        if (e.target.closest('.mini-icon-btn')) {
+          ui.highlightDancerId = isHL ? '' : d.id;
+          renderDancers();
+          drawStage();
+          toast(ui.highlightDancerId ? `已開啟追蹤：${d.name}` : '已關閉追蹤');
+          return;
+        }
+        if (e.shiftKey) {
+          if (ui.selectedDancers.has(d.id)) ui.selectedDancers.delete(d.id);
+          else ui.selectedDancers.add(d.id);
+        } else {
+          ui.selectedDancers = new Set([d.id]);
+          ui.selectedPropId = null;
+        }
+        renderDancers();
+        drawStage();
+      });
+      list.appendChild(card);
+    });
+  }
+
+  function renderPresets() {
+    const grid = $('presetGrid');
+    grid.innerHTML = '';
+    PRESETS.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-card';
+      btn.innerHTML = `
+        <canvas class="preset-preview" width="110" height="44"></canvas>
+        <span class="preset-label">${p.name}</span>
+      `;
+      const c = btn.querySelector('canvas');
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, c.width, c.height);
+      const sample = p.gen(Math.min(10, Math.max(5, project.dancers.length)), 10, 6);
+      sample.forEach((pt, i) => {
+        const sx = (pt.x / 10 + 0.5) * (c.width - 20) + 10;
+        const sy = (pt.y / 6 + 0.5) * (c.height - 12) + 6;
+        ctx.fillStyle = PALETTE[i % PALETTE.length];
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      btn.addEventListener('mouseenter', () => { ui.presetPreview = p; drawStage(); });
+      btn.addEventListener('mouseleave', () => { ui.presetPreview = null; drawStage(); });
+      btn.addEventListener('click', () => applyPreset(p));
+      grid.appendChild(btn);
+    });
+  }
+
+  function applyPreset(preset) {
+    const f = project.formations[ui.activeFormIdx];
+    const targets = ui.selectedDancers.size >= 2
+      ? project.dancers.filter(d => ui.selectedDancers.has(d.id))
+      : project.dancers;
+    const pts = preset.gen(targets.length, project.stageWidth, project.stageDepth);
+    targets.forEach((d, i) => {
+      f.positions[d.id] = { x: round2(pts[i].x), y: round2(pts[i].y) };
+    });
+    ui.presetPreview = null;
+    saveProject(true);
+    renderTimeline();
+    drawStage();
+    toast(`已套用隊型：${preset.name}`);
+  }
+
+  function renderProps() {
+    $('propCount').textContent = project.props.length;
+    const insp = $('propInspector');
+    const sel = project.props.find(p => p.id === ui.selectedPropId);
+    if (sel) {
+      insp.innerHTML = `
+        <div class="edit-box">
+          <div class="panel-header">
+            <span class="panel-title">編輯道具</span>
+            <button class="pill-btn danger" id="btnDelProp" style="height:24px;padding:0 7px;font-size:11px;">刪除</button>
+          </div>
+          <div class="field"><label>名稱</label><input id="edPLabel" value="${escapeAttr(sel.label)}" /></div>
+          <div class="form-row">
+            <div class="field"><label>寬 (m)</label><input id="edPW" type="number" step="0.1" min="0.3" max="10" value="${sel.w}" /></div>
+            <div class="field"><label>深 (m)</label><input id="edPD" type="number" step="0.1" min="0.3" max="10" value="${sel.d}" /></div>
+          </div>
+          <div class="field"><label>旋轉角度 (${sel.rot || 0}°)</label><input id="edPRot" type="range" min="-180" max="180" value="${sel.rot || 0}" /></div>
+        </div>
+      `;
+      $('edPLabel').oninput = e => { sel.label = e.target.value; saveProject(false); renderPropsListOnly(); drawStage(); };
+      $('edPW').oninput = e => { sel.w = clamp(Number(e.target.value) || 0.8, 0.3, 10); saveProject(false); drawStage(); };
+      $('edPD').oninput = e => { sel.d = clamp(Number(e.target.value) || 0.8, 0.3, 10); saveProject(false); drawStage(); };
+      $('edPRot').oninput = e => { sel.rot = Number(e.target.value); saveProject(false); drawStage(); };
+      $('btnDelProp').onclick = () => {
+        project.props = project.props.filter(p => p.id !== sel.id);
+        ui.selectedPropId = null;
+        saveProject(true);
+        renderProps();
+        drawStage();
+      };
+    } else {
+      insp.innerHTML = '';
+    }
+    renderPropsListOnly();
+  }
+
+  function renderPropsListOnly() {
+    const list = $('propList');
+    list.innerHTML = '';
+    project.props.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'dancer-card' + (ui.selectedPropId === p.id ? ' selected' : '');
+      card.innerHTML = `
+        <div class="dancer-swatch square" style="background:${p.color}">道具</div>
+        <div class="dancer-info">
+          <div class="dancer-name">${escapeHtml(p.label)}</div>
+          <div class="dancer-meta">${p.w.toFixed(1)} × ${p.d.toFixed(1)} m</div>
+        </div>
+      `;
+      card.onclick = () => { ui.selectedPropId = p.id; ui.selectedDancers.clear(); renderProps(); renderDancers(); drawStage(); };
+      list.appendChild(card);
+    });
+  }
+
+  function updateSelectionUI() {
+    const n = ui.selectedDancers.size;
+    $('alignBar').style.display = n >= 2 && ui.view === '2d' ? 'inline-flex' : 'none';
+    $('presetTargetLabel').textContent = n >= 2 ? `已選 ${n} 人` : '全部';
+    $('selectionBadge').textContent = n > 0 ? `已選取 ${n} 位舞者` : '';
+  }
+
+  function updateDisplayChecks() {
+    ['showGrid', 'snapGrid', 'showGhosts', 'showPaths', 'showZones', 'showWings', 'flipStage'].forEach(k => {
+      const el = $('chk-' + k);
+      if (el) el.classList.toggle('checked', !!ui[k]);
+    });
+    $('topOrientLabel').textContent = ui.flipStage ? 'DOWNSTAGE · 觀眾席' : 'BACK · 後台';
+    $('bottomOrientLabel').textContent = ui.flipStage ? 'BACK · 後台' : 'DOWNSTAGE · 觀眾席';
+  }
+
+  function updateTimecode() {
+    const { total } = getTimelineSegments();
+    $('timecode').innerHTML = `${formatTime(ui.currentTime)} <span>/ ${formatTime(total)}</span>`;
+  }
+
+  function renderAll() {
+    $('projectTitle').value = project.title || '新舞碼排練';
+    $('btnStageSize').textContent = `舞台 · ${project.stageWidth.toFixed(1)} × ${project.stageDepth.toFixed(1)} m`;
+    $('bpmInput').value = project.bpm || 120;
+    $('bpmBadge').textContent = `${project.bpm || 120} BPM`;
+    $('trackBadge').textContent = audio.name ? audio.name.slice(0, 12) : `節拍 · ${project.bpm || 120} BPM`;
+    updateDisplayChecks();
+    renderDancers();
+    renderPresets();
+    renderProps();
+    renderTimeline();
+    drawStage();
+  }
+
+  // ── Formation Actions ──
+  function addFormation() {
+    const curr = project.formations[ui.activeFormIdx];
+    const nf = {
+      id: uid('f'),
+      name: `隊型 ${project.formations.length + 1}`,
+      color: FORM_COLORS[project.formations.length % FORM_COLORS.length],
+      duration: 2.5,
+      transition: 1.8,
+      easing: 'easeInOut',
+      note: '',
+      positions: clone(curr.positions),
+      curves: {}
+    };
+    project.formations.splice(ui.activeFormIdx + 1, 0, nf);
+    ui.activeFormIdx++;
+    ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+    saveProject(true);
+    renderAll();
+    toast('已新增隊型');
+  }
+
+  // ── Playback Loop ──
+  let rafId = null;
+  let lastTs = 0;
+
+  function setPlaying(val) {
+    ui.playing = val;
+    $('playIcon').innerHTML = val
+      ? '<rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/>'
+      : '<polygon points="5 3 19 12 5 21 5 3"/>';
+    $('btnRehPlay').textContent = val ? '暫停' : '播放';
+    if (audio.el) {
+      audio.el.muted = audio.muted;
+      audio.el.playbackRate = ui.speed;
+      if (val) {
+        audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration - 0.1 || 0));
+        audio.el.play().catch(() => {});
+      } else {
+        audio.el.pause();
+      }
+    }
+    if (val) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    } else {
+      cancelAnimationFrame(rafId);
+      drawStage();
+      drawWaveform();
+    }
+  }
+
+  function tick(ts) {
+    if (!ui.playing) return;
+    const dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    const { segs, total } = getTimelineSegments();
+    ui.currentTime += dt * ui.speed;
+    if (ui.currentTime >= total) {
+      if (ui.loop) {
+        ui.currentTime = 0;
+        if (audio.el) { audio.el.currentTime = 0; audio.el.play().catch(() => {}); }
+      } else {
+        ui.currentTime = total;
+        setPlaying(false);
+        updateTimecode();
+        return;
+      }
+    }
+    // Sync active card
+    const seg = segs.find(s => ui.currentTime >= s.start && ui.currentTime <= s.end);
+    if (seg) {
+      const idx = seg.type === 'hold' ? seg.idx : seg.toIdx;
+      if (idx !== ui.activeFormIdx) {
+        ui.activeFormIdx = idx;
+        renderFormationActionBar();
+        document.querySelectorAll('.f-card').forEach((el, i) => el.classList.toggle('active', i === idx));
+      }
+    }
+    updateTimecode();
+    drawStage();
+    drawWaveform();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ── Pointer Interactions on Stage Canvas ──
+  function getCanvasPos(e) {
+    const r = stageCanvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  stageCanvas.addEventListener('pointerdown', e => {
+    const pt = getCanvasPos(e);
+    stageCanvas.setPointerCapture(e.pointerId);
+
+    if (ui.view !== '2d') {
+      drag = { type: 'orbit', x0: pt.x, y0: pt.y, yaw0: ui.cam.yaw, pitch0: ui.cam.pitch };
+      return;
+    }
+
+    const currForm = project.formations[ui.activeFormIdx];
+    const prevForm = ui.activeFormIdx > 0 ? project.formations[ui.activeFormIdx - 1] : null;
+    const baseR = clamp(stageRect.scale * 0.29, 13, 24);
+
+    // 1. Hit test dancer
+    for (let i = project.dancers.length - 1; i >= 0; i--) {
+      const d = project.dancers[i];
+      const p = getDancerPosAtFormation(currForm, d.id);
+      const sp = worldToScreen(p.x, p.y);
+      if (Math.hypot(pt.x - sp.x, pt.y - sp.y) <= baseR * (d.size || 1) + 6) {
+        if (e.shiftKey) {
+          if (ui.selectedDancers.has(d.id)) ui.selectedDancers.delete(d.id);
+          else ui.selectedDancers.add(d.id);
+        } else if (!ui.selectedDancers.has(d.id)) {
+          ui.selectedDancers = new Set([d.id]);
+        }
+        ui.selectedPropId = null;
+        const startPositions = {};
+        ui.selectedDancers.forEach(id => { startPositions[id] = { ...getDancerPosAtFormation(currForm, id) }; });
+        drag = { type: 'dancer', startW: screenToWorld(pt.x, pt.y), startPositions, moved: false, guideX: null };
+        renderDancers();
+        drawStage();
+        return;
+      }
+    }
+
+    // 2. Hit test curve handle
+    if (prevForm && ui.showPaths && !ui.playing) {
+      for (const d of project.dancers) {
+        const p0 = getDancerPosAtFormation(prevForm, d.id);
+        const p1 = getDancerPosAtFormation(currForm, d.id);
+        if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.08) continue;
+        const s0 = worldToScreen(p0.x, p0.y);
+        const s1 = worldToScreen(p1.x, p1.y);
+        const cpW = getCurveControl(p0, p1, currForm.curves && currForm.curves[d.id]);
+        const sCp = worldToScreen(cpW.x, cpW.y);
+        const mid = evalQuadratic(s0, sCp, s1, 0.5);
+        if (Math.hypot(pt.x - mid.x, pt.y - mid.y) <= 10) {
+          drag = { type: 'curve', dancerId: d.id, p0, p1, moved: false };
+          return;
+        }
+      }
+    }
+
+    // 3. Hit test prop
+    for (let i = project.props.length - 1; i >= 0; i--) {
+      const pr = project.props[i];
+      const sp = worldToScreen(pr.x, pr.y);
+      if (Math.abs(pt.x - sp.x) <= (pr.w * stageRect.scale) / 2 && Math.abs(pt.y - sp.y) <= (pr.d * stageRect.scale) / 2) {
+        ui.selectedPropId = pr.id;
+        ui.selectedDancers.clear();
+        drag = { type: 'prop', propId: pr.id, startW: screenToWorld(pt.x, pt.y), startPos: { x: pr.x, y: pr.y }, moved: false };
+        renderProps();
+        renderDancers();
+        drawStage();
+        return;
+      }
+    }
+
+    // 4. Empty space -> marquee select
+    if (!e.shiftKey) { ui.selectedDancers.clear(); ui.selectedPropId = null; }
+    drag = { type: 'marquee', x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    renderDancers();
+    drawStage();
+  });
+
+  stageCanvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const pt = getCanvasPos(e);
+    const currForm = project.formations[ui.activeFormIdx];
+
+    if (drag.type === 'orbit') {
+      ui.cam.yaw = drag.yaw0 - (pt.x - drag.x0) * 0.008;
+      ui.cam.pitch = clamp(drag.pitch0 + (pt.y - drag.y0) * 0.007, 0.06, 1.42);
+      document.querySelectorAll('#cameraPresets button').forEach(b => b.classList.remove('active'));
+      drawStage();
+      return;
+    }
+
+    if (drag.type === 'dancer') {
+      const nowW = screenToWorld(pt.x, pt.y);
+      const dx = nowW.x - drag.startW.x;
+      const dy = nowW.y - drag.startW.y;
+      const maxW = project.stageWidth / 2 + (ui.showWings ? 1.4 : 0);
+      const maxD = project.stageDepth / 2;
+      drag.guideX = null;
+      ui.selectedDancers.forEach(id => {
+        const sp = drag.startPositions[id];
+        let nx = clamp(snapVal(sp.x + dx), -maxW, maxW);
+        let ny = clamp(snapVal(sp.y + dy), -maxD, maxD);
+        if (Math.abs(nx) < 0.12) { nx = 0; drag.guideX = 0; }
+        currForm.positions[id] = { x: nx, y: ny };
+      });
+      drag.moved = true;
+      drawStage();
+      return;
+    }
+
+    if (drag.type === 'curve') {
+      const w = screenToWorld(pt.x, pt.y);
+      const mx = (drag.p0.x + drag.p1.x) / 2;
+      const my = (drag.p0.y + drag.p1.y) / 2;
+      if (!currForm.curves) currForm.curves = {};
+      currForm.curves[drag.dancerId] = { dx: round2((w.x - mx) * 2), dy: round2((w.y - my) * 2) };
+      drag.moved = true;
+      drawStage();
+      return;
+    }
+
+    if (drag.type === 'prop') {
+      const pr = project.props.find(x => x.id === drag.propId);
+      if (!pr) return;
+      const nowW = screenToWorld(pt.x, pt.y);
+      pr.x = clamp(snapVal(drag.startPos.x + (nowW.x - drag.startW.x)), -project.stageWidth / 2, project.stageWidth / 2);
+      pr.y = clamp(snapVal(drag.startPos.y + (nowW.y - drag.startW.y)), -project.stageDepth / 2, project.stageDepth / 2);
+      drag.moved = true;
+      drawStage();
+      return;
+    }
+
+    if (drag.type === 'marquee') {
+      drag.x1 = pt.x; drag.y1 = pt.y;
+      drawStage();
+    }
+  });
+
+  stageCanvas.addEventListener('pointerup', e => {
+    if (!drag) return;
+    if (drag.type === 'marquee') {
+      const rx0 = Math.min(drag.x0, drag.x1), rx1 = Math.max(drag.x0, drag.x1);
+      const ry0 = Math.min(drag.y0, drag.y1), ry1 = Math.max(drag.y0, drag.y1);
+      if (rx1 - rx0 > 6 || ry1 - ry0 > 6) {
+        const currForm = project.formations[ui.activeFormIdx];
+        project.dancers.forEach(d => {
+          const p = worldToScreen(getDancerPosAtFormation(currForm, d.id).x, getDancerPosAtFormation(currForm, d.id).y);
+          if (p.x >= rx0 && p.x <= rx1 && p.y >= ry0 && p.y <= ry1) ui.selectedDancers.add(d.id);
+        });
+      }
+      renderDancers();
+    } else if (drag.moved && (drag.type === 'dancer' || drag.type === 'curve' || drag.type === 'prop')) {
+      saveProject(true);
+      renderTimeline();
+    }
+    drag = null;
+    drawStage();
+  });
+
+  stageCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (ui.view === '2d') {
+      ui.zoom = clamp(ui.zoom + (e.deltaY < 0 ? 0.1 : -0.1), 0.5, 2.2);
+      $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%';
+    } else {
+      ui.cam.dist = clamp(ui.cam.dist + (e.deltaY > 0 ? 1.1 : -1.1), 8, 28);
+    }
+    drawStage();
+  }, { passive: false });
+
+  // ── Waveform Scrubber ──
+  let scrubbing = false;
+  function scrubAt(e) {
+    const r = waveCanvas.getBoundingClientRect();
+    const frac = clamp((e.clientX - r.left) / r.width, 0, 1);
+    const { total } = getTimelineSegments();
+    ui.currentTime = frac * total;
+    if (audio.el) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime));
+    updateTimecode();
+    drawStage();
+    drawWaveform();
+  }
+  $('waveformWrap').addEventListener('pointerdown', e => { scrubbing = true; scrubAt(e); });
+  window.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e); });
+  window.addEventListener('pointerup', () => { scrubbing = false; });
+
+  // ── Controls Wiring ──
+  $('btnToggleSidebar').onclick = () => {
+    ui.sidebarOpen = !ui.sidebarOpen;
+    $('sidebar').classList.toggle('collapsed', !ui.sidebarOpen);
+    setTimeout(() => { drawStage(); drawWaveform(); }, 20);
+  };
+
+  $('projectTitle').oninput = e => { project.title = e.target.value; saveProject(false); };
+  $('btnUndo').onclick = undo;
+  $('btnRedo').onclick = redo;
+  $('btnZoomIn').onclick = () => { ui.zoom = clamp(ui.zoom + 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; drawStage(); };
+  $('btnZoomOut').onclick = () => { ui.zoom = clamp(ui.zoom - 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; drawStage(); };
+  $('zoomReadout').onclick = () => { ui.zoom = 1; $('zoomReadout').textContent = '100%'; drawStage(); };
+
+  // View switcher
+  document.querySelectorAll('.segmented button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.segmented button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ui.view = btn.dataset.view;
+      $('cameraPresets').style.display = ui.view === '2d' ? 'none' : 'flex';
+      if (ui.view === 'audience') {
+        ui.cam = { yaw: 0, pitch: 0.14, dist: Math.max(12, project.stageWidth * 1.15), preset: 'audience' };
+        $('hudModeHint').textContent = '觀眾前排視角 · 拖曳可微調角度 · 滾輪縮放';
+      } else if (ui.view === '3d') {
+        ui.cam = { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: 'iso' };
+        $('hudModeHint').textContent = '3D 立體檢視 · 拖曳旋轉舞台 · 滾輪縮放';
+      } else {
+        $('hudModeHint').textContent = '拖曳舞者調整位置 · 拖曳虛線中點可彎曲路徑';
+      }
+      document.querySelectorAll('#cameraPresets button').forEach(b => b.classList.toggle('active', b.dataset.cam === ui.cam.preset));
+      updateSelectionUI();
+      drawStage();
+    };
+  });
+
+  // Camera presets
+  document.querySelectorAll('#cameraPresets button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#cameraPresets button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const p = btn.dataset.cam;
+      if (p === 'iso') ui.cam = { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: p };
+      if (p === 'high') ui.cam = { yaw: 0.18, pitch: 1.05, dist: 15, preset: p };
+      if (p === 'audience') ui.cam = { yaw: 0, pitch: 0.14, dist: 12.2, preset: p };
+      if (p === 'front') ui.cam = { yaw: 0, pitch: 0.28, dist: 13.5, preset: p };
+      drawStage();
+    };
+  });
+
+  // Sidebar tabs
+  document.querySelectorAll('.sidebar-tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      ui.activeTab = tab.dataset.tab;
+      ['dancers', 'presets', 'props', 'music'].forEach(k => {
+        $('tab-' + k).style.display = k === ui.activeTab ? 'flex' : 'none';
+      });
+    };
+  });
+
+  // Dropdown menus
+  function closeMenus() { document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open')); }
+  $('btnDisplayMenu').onclick = e => { e.stopPropagation(); const open = $('displayMenu').classList.contains('open'); closeMenus(); if (!open) $('displayMenu').classList.add('open'); };
+  $('btnExportMenu').onclick = e => { e.stopPropagation(); const open = $('exportMenu').classList.contains('open'); closeMenus(); if (!open) $('exportMenu').classList.add('open'); };
+  window.addEventListener('click', closeMenus);
+
+  document.querySelectorAll('#displayMenu [data-toggle]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const k = btn.dataset.toggle;
+      ui[k] = !ui[k];
+      updateDisplayChecks();
+      drawStage();
+    };
+  });
+
+  // Alignment tools
+  document.querySelectorAll('#alignBar button').forEach(btn => {
+    btn.onclick = () => {
+      const f = project.formations[ui.activeFormIdx];
+      const ids = [...ui.selectedDancers];
+      if (ids.length < 2) return;
+      const pts = ids.map(id => ({ id, ...getDancerPosAtFormation(f, id) }));
+      const act = btn.dataset.align;
+      if (act === 'centerX') {
+        const avg = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+        pts.forEach(p => { f.positions[p.id].x = round2(p.x - avg); });
+      } else if (act === 'sameY') {
+        const avg = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+        pts.forEach(p => { f.positions[p.id].y = round2(avg); });
+      } else if (act === 'sameX') {
+        const avg = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+        pts.forEach(p => { f.positions[p.id].x = round2(avg); });
+      } else if (act === 'distX') {
+        pts.sort((a, b) => a.x - b.x);
+        const min = pts[0].x, max = pts[pts.length - 1].x;
+        pts.forEach((p, i) => { f.positions[p.id].x = round2(min + (max - min) * i / (pts.length - 1)); });
+      } else if (act === 'distY') {
+        pts.sort((a, b) => a.y - b.y);
+        const min = pts[0].y, max = pts[pts.length - 1].y;
+        pts.forEach((p, i) => { f.positions[p.id].y = round2(min + (max - min) * i / (pts.length - 1)); });
+      } else if (act === 'flipX') {
+        pts.forEach(p => { f.positions[p.id].x = round2(-p.x); });
+      }
+      saveProject(true);
+      renderTimeline();
+      drawStage();
+    };
+  });
+
+  // Add dancer
+  $('btnAddDancer').onclick = () => {
+    const idx = project.dancers.length + 1;
+    const d = {
+      id: uid('d'),
+      name: `舞者 ${idx}`,
+      code: `D${String(idx).padStart(2, '0')}`,
+      group: '成員',
+      color: PALETTE[(idx - 1) % PALETTE.length],
+      shape: 'circle',
+      size: 1
+    };
+    project.dancers.push(d);
+    project.formations.forEach(f => { f.positions[d.id] = { x: round2((Math.random() - 0.5) * 3), y: round2((Math.random() - 0.5) * 2) }; });
+    ui.selectedDancers = new Set([d.id]);
+    saveProject(true);
+    renderAll();
+    toast(`已新增 ${d.name}`);
+  };
+
+  // Add prop
+  const PROP_DEFS = {
+    table: { label: '桌子', w: 1.6, d: 0.9, color: '#78350f' },
+    chair: { label: '椅子', w: 0.6, d: 0.6, color: '#475569' },
+    platform: { label: '平台', w: 2.2, d: 1.2, color: '#334155' },
+    speaker: { label: '音箱', w: 0.7, d: 0.7, color: '#1e293b' },
+    mic: { label: '麥克風', w: 0.5, d: 0.5, color: '#64748b' },
+    sofa: { label: '長椅', w: 2.0, d: 0.75, color: '#4f46e5' }
+  };
+  document.querySelectorAll('[data-add-prop]').forEach(btn => {
+    btn.onclick = () => {
+      const def = PROP_DEFS[btn.dataset.addProp];
+      const p = { id: uid('p'), type: btn.dataset.addProp, label: def.label, w: def.w, d: def.d, x: 0, y: 0, rot: 0, color: def.color };
+      project.props.push(p);
+      ui.selectedPropId = p.id;
+      ui.selectedDancers.clear();
+      saveProject(true);
+      renderProps();
+      renderDancers();
+      drawStage();
+      toast(`已加入道具：${def.label}`);
+    };
+  });
+
+  // Formation action bar
+  $('faDuration').onchange = e => {
+    project.formations[ui.activeFormIdx].duration = clamp(Number(e.target.value) || 2, 0.5, 60);
+    saveProject(true); renderTimeline();
+  };
+  $('faTransition').onchange = e => {
+    project.formations[ui.activeFormIdx].transition = clamp(Number(e.target.value) || 1.5, 0.2, 15);
+    saveProject(true); renderTimeline();
+  };
+  $('faEasing').onchange = e => {
+    project.formations[ui.activeFormIdx].easing = e.target.value;
+    saveProject(true);
+  };
+  $('faNote').oninput = e => {
+    project.formations[ui.activeFormIdx].note = e.target.value;
+    saveProject(false);
+  };
+  $('btnResetCurves').onclick = () => {
+    project.formations[ui.activeFormIdx].curves = {};
+    saveProject(true); drawStage(); toast('已拉直所有過場路徑');
+  };
+  $('btnFlipForm').onclick = () => {
+    const f = project.formations[ui.activeFormIdx];
+    Object.keys(f.positions).forEach(k => { f.positions[k].x = round2(-f.positions[k].x); });
+    if (f.curves) Object.keys(f.curves).forEach(k => { f.curves[k].dx = -f.curves[k].dx; });
+    saveProject(true); renderTimeline(); drawStage(); toast('已左右鏡像翻轉');
+  };
+  $('btnDupForm').onclick = () => {
+    const curr = project.formations[ui.activeFormIdx];
+    const copy = clone(curr);
+    copy.id = uid('f');
+    copy.name = curr.name + ' (複製)';
+    copy.color = FORM_COLORS[project.formations.length % FORM_COLORS.length];
+    project.formations.splice(ui.activeFormIdx + 1, 0, copy);
+    ui.activeFormIdx++;
+    saveProject(true); renderAll(); toast('已複製隊型');
+  };
+  $('btnRenameForm').onclick = () => {
+    const f = project.formations[ui.activeFormIdx];
+    const next = prompt('請輸入新的隊型名稱：', f.name);
+    if (next && next.trim()) { f.name = next.trim(); saveProject(true); renderTimeline(); drawStage(); }
+  };
+  $('btnDelForm').onclick = () => {
+    if (project.formations.length <= 1) return;
+    if (!confirm(`確定要刪除「${project.formations[ui.activeFormIdx].name}」嗎？`)) return;
+    project.formations.splice(ui.activeFormIdx, 1);
+    ui.activeFormIdx = clamp(ui.activeFormIdx, 0, project.formations.length - 1);
+    ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+    saveProject(true); renderAll();
+  };
+
+  // Transport controls
+  $('btnPlay').onclick = () => setPlaying(!ui.playing);
+  $('btnRehPlay').onclick = () => setPlaying(!ui.playing);
+  $('btnPrevForm').onclick = () => {
+    ui.activeFormIdx = Math.max(0, ui.activeFormIdx - 1);
+    ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+    renderTimeline(); drawStage();
+  };
+  $('btnRehPrev').onclick = $('btnPrevForm').onclick;
+  $('btnNextForm').onclick = () => {
+    ui.activeFormIdx = Math.min(project.formations.length - 1, ui.activeFormIdx + 1);
+    ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+    renderTimeline(); drawStage();
+  };
+  $('btnRehNext').onclick = $('btnNextForm').onclick;
+  $('btnLoop').classList.toggle('active', ui.loop);
+  $('btnLoop').onclick = () => {
+    ui.loop = !ui.loop;
+    $('btnLoop').classList.toggle('active', ui.loop);
+  };
+  $('speedSelect').onchange = e => {
+    ui.speed = Number(e.target.value);
+    if (audio.el) audio.el.playbackRate = ui.speed;
+  };
+
+  // Rehearsal mode
+  $('btnRehearsal').onclick = () => {
+    ui.rehearsal = true;
+    $('appShell').classList.add('rehearsal');
+    setTimeout(() => { drawStage(); drawWaveform(); }, 20);
+  };
+  $('btnExitRehearsal').onclick = () => {
+    ui.rehearsal = false;
+    $('appShell').classList.remove('rehearsal');
+    setTimeout(() => { drawStage(); drawWaveform(); }, 20);
+  };
+  $('rehHighlight').onchange = e => { ui.highlightDancerId = e.target.value; renderDancers(); drawStage(); };
+  $('btnRehCountdown').onclick = () => {
+    let n = 3;
+    const ov = $('countdownOverlay');
+    ov.textContent = n;
+    ov.classList.add('show');
+    const timer = setInterval(() => {
+      n--;
+      if (n <= 0) {
+        clearInterval(timer);
+        ov.classList.remove('show');
+        ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+        setPlaying(true);
+      } else {
+        ov.textContent = n;
+      }
+    }, 850);
+  };
+
+  // Stage size modal
+  $('btnStageSize').onclick = () => {
+    $('stageWidthInput').value = project.stageWidth;
+    $('stageDepthInput').value = project.stageDepth;
+    $('stageModal').classList.add('open');
+  };
+  $('btnCloseStageModal').onclick = () => $('stageModal').classList.remove('open');
+  document.querySelectorAll('#stageModal [data-size]').forEach(b => {
+    b.onclick = () => {
+      const [w, d] = b.dataset.size.split(',').map(Number);
+      $('stageWidthInput').value = w;
+      $('stageDepthInput').value = d;
+    };
+  });
+  $('btnSaveStageModal').onclick = () => {
+    project.stageWidth = clamp(Number($('stageWidthInput').value) || 10, 4, 30);
+    project.stageDepth = clamp(Number($('stageDepthInput').value) || 6, 3, 24);
+    $('stageModal').classList.remove('open');
+    saveProject(true);
+    renderAll();
+    toast(`舞台尺寸已更新為 ${project.stageWidth} × ${project.stageDepth} m`);
+  };
+
+  // Music upload & BPM
+  $('btnUploadAudio').onclick = () => $('audioFileInput').click();
+  $('audioFileInput').onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      if (audio.url) URL.revokeObjectURL(audio.url);
+      audio.url = URL.createObjectURL(file);
+      audio.el = new Audio(audio.url);
+      audio.name = file.name;
+      $('audioFileName').textContent = `已載入：${file.name}`;
+      $('btnRemoveAudio').style.display = 'inline-flex';
+      $('trackBadge').textContent = file.name.slice(0, 12);
+
+      const ab = await file.arrayBuffer();
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = await ac.decodeAudioData(ab);
+      const data = buf.getChannelData(0);
+      const bins = 240;
+      const step = Math.floor(data.length / bins);
+      const peaks = [];
+      for (let i = 0; i < bins; i++) {
+        let max = 0;
+        for (let j = 0; j < step; j++) {
+          const v = Math.abs(data[i * step + j] || 0);
+          if (v > max) max = v;
+        }
+        peaks.push(max);
+      }
+      audio.peaks = peaks;
+      drawWaveform();
+      toast('音樂已成功匯入');
+    } catch (err) {
+      toast('音訊解碼失敗，請換用 MP3/WAV 格式');
+    }
+  };
+  $('btnRemoveAudio').onclick = () => {
+    if (audio.el) { audio.el.pause(); audio.el = null; }
+    if (audio.url) URL.revokeObjectURL(audio.url);
+    audio.peaks = []; audio.name = ''; audio.url = null;
+    $('audioFileName').textContent = '尚未匯入音樂（使用模擬節拍波形）';
+    $('btnRemoveAudio').style.display = 'none';
+    $('trackBadge').textContent = `節拍 · ${project.bpm} BPM`;
+    drawWaveform();
+  };
+  $('bpmInput').onchange = e => {
+    project.bpm = clamp(Number(e.target.value) || 120, 40, 240);
+    saveProject(false);
+    $('bpmBadge').textContent = `${project.bpm} BPM`;
+    if (!audio.name) $('trackBadge').textContent = `節拍 · ${project.bpm} BPM`;
+    drawWaveform();
+  };
+  $('chkAudioMute').onchange = e => {
+    audio.muted = e.target.checked;
+    if (audio.el) audio.el.muted = audio.muted;
+  };
+  $('btnTapTempo').onclick = () => {
+    const now = performance.now();
+    if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
+    tapTimes.push(now);
+    if (tapTimes.length >= 2) {
+      const diffs = [];
+      for (let i = 1; i < tapTimes.length; i++) diffs.push(tapTimes[i] - tapTimes[i - 1]);
+      const avg = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      const bpm = clamp(Math.round(60000 / avg), 40, 240);
+      project.bpm = bpm;
+      $('bpmInput').value = bpm;
+      $('bpmBadge').textContent = `${bpm} BPM`;
+      if (!audio.name) $('trackBadge').textContent = `節拍 · ${bpm} BPM`;
+      saveProject(false);
+      drawWaveform();
+    }
+  };
+  document.querySelectorAll('[data-snap-beats]').forEach(btn => {
+    btn.onclick = () => {
+      const beats = Number(btn.dataset.snapBeats);
+      const sec = Math.round(((60 / (project.bpm || 120)) * beats) * 10) / 10;
+      project.formations[ui.activeFormIdx].duration = sec;
+      saveProject(true);
+      renderTimeline();
+      toast(`已設定為 ${beats} 拍 (${sec}s)`);
+    };
+  });
+
+  // Exports
+  $('actExportPNG').onclick = () => {
+    const url = stageCanvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.title || 'formation'}_${project.formations[ui.activeFormIdx].name}.png`;
+    a.click();
+    toast('已匯出 PNG 隊型圖');
+  };
+  $('actPrintSheet').onclick = () => {
+    const savedIdx = ui.activeFormIdx;
+    const savedPlaying = ui.playing;
+    if (savedPlaying) setPlaying(false);
+    const cards = project.formations.map((f, i) => {
+      ui.activeFormIdx = i;
+      drawStage();
+      const img = stageCanvas.toDataURL('image/png');
+      return `
+        <div class="print-card">
+          <h3>${i + 1}. ${escapeHtml(f.name)} — 停留 ${f.duration}s ${i > 0 ? `(過場 ${f.transition}s)` : ''}</h3>
+          <img src="${img}" />
+          ${f.note ? `<div class="print-note">備註：${escapeHtml(f.note)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+    ui.activeFormIdx = savedIdx;
+    drawStage();
+    $('printSheet').innerHTML = `
+      <div class="print-header">
+        <h1 style="margin:0;font-size:20px;">${escapeHtml(project.title)}</h1>
+        <div style="font-size:12px;color:#475569;">舞台尺寸：${project.stageWidth} × ${project.stageDepth} m ｜ 舞者：${project.dancers.length} 人 ｜ ${project.bpm} BPM</div>
+      </div>
+      <div class="print-grid">${cards}</div>
+    `;
+    setTimeout(() => window.print(), 120);
+  };
+  $('actExportJSON').onclick = () => {
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.title || 'stageflow_project'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('已下載專案檔');
+  };
+  $('actImportJSON').onclick = () => $('importJsonInput').click();
+  $('importJsonInput').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed.dancers || !parsed.formations) throw new Error();
+        project = parsed;
+        ui.activeFormIdx = 0;
+        ui.currentTime = 0;
+        ui.selectedDancers.clear();
+        saveProject(true);
+        renderAll();
+        toast('專案檔已匯入');
+      } catch (err) {
+        toast('檔案格式不正確');
+      }
+    };
+    reader.readAsText(file);
+  };
+  $('actResetDemo').onclick = () => {
+    if (!confirm('確定要重設為示範舞碼嗎？目前的編排將會被覆蓋。')) return;
+    project = createDemoProject();
+    ui.activeFormIdx = 0;
+    ui.currentTime = 0;
+    ui.selectedDancers.clear();
+    saveProject(true);
+    renderAll();
+    toast('已重設為示範舞碼');
+  };
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!ui.playing); }
+    else if (e.key.toLowerCase() === 'g') { ui.showGrid = !ui.showGrid; updateDisplayChecks(); drawStage(); }
+    else if (e.key.toLowerCase() === 's') { ui.snapGrid = !ui.snapGrid; updateDisplayChecks(); toast(ui.snapGrid ? '已開啟網格吸附' : '已關閉網格吸附'); }
+    else if (e.key === 'ArrowLeft') { $('btnPrevForm').click(); }
+    else if (e.key === 'ArrowRight') { $('btnNextForm').click(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
+    else if (e.key === 'Escape' && ui.rehearsal) { $('btnExitRehearsal').click(); }
+  });
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+
+  window.addEventListener('resize', () => { drawStage(); drawWaveform(); });
+
+  // Init
+  renderAll();
+  updateUndoButtons();
+})();
+</script>
+</body>
+</html>
