@@ -882,6 +882,24 @@
   }
   .modal h2 { margin: 0; font-size: 16px; font-weight: 700; }
   .modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+  .modal.modal-lg { max-width: 560px; max-height: 84vh; }
+  .project-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .project-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 52vh; padding-right: 2px; }
+  .project-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 11px;
+    background: var(--surface); cursor: pointer; transition: border-color 0.14s, background 0.14s;
+  }
+  .project-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .project-card.active { border-color: var(--primary); background: var(--primary-soft); }
+  .project-card-main { min-width: 0; flex: 1; }
+  .project-card-title { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .proj-badge-active { font-size: 10.5px; font-weight: 700; color: var(--primary); background: #dbeafe; padding: 1px 7px; border-radius: 99px; }
+  .proj-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .proj-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+  .proj-actions button { height: 26px; padding: 0 7px; font-size: 11.5px; color: var(--text-muted); border: 1px solid transparent; border-radius: 6px; }
+  .proj-actions button:hover:not(:disabled) { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .proj-actions button.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
 
   /* Rehearsal mode */
   .app-shell.rehearsal .topbar,
@@ -986,6 +1004,11 @@
         <input type="text" id="projectTitle" class="project-title" value="新舞碼排練" aria-label="舞碼名稱" />
         <div class="save-status"><span class="save-dot"></span><span id="saveText">已自動儲存</span></div>
       </div>
+      <button class="pill-btn" id="btnProjects" title="管理與切換專案" style="height:30px;padding:0 9px;font-size:12px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span class="hide-sm">專案</span>
+        <span class="badge-count" id="projectCountBadge" style="padding:0 5px;font-size:10.5px;">1</span>
+      </button>
       <div class="divider-v"></div>
       <button class="icon-btn" id="btnUndo" title="復原 (Ctrl+Z)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
@@ -1318,6 +1341,28 @@
   </div>
 </div>
 
+<!-- Projects Manager Modal -->
+<div class="modal-backdrop" id="projectsModal">
+  <div class="modal modal-lg">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <h2>我的專案</h2>
+      <button class="icon-btn" id="btnCloseProjectsModal" title="關閉">✕</button>
+    </div>
+    <div class="project-toolbar">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="pill-btn primary" id="btnNewBlankProject">＋ 新增空白專案</button>
+        <button class="pill-btn" id="btnNewDemoProject">＋ 新增示範專案</button>
+      </div>
+      <span style="font-size:11.5px;color:var(--text-muted);" id="projectsSummaryText">共 1 個專案</span>
+    </div>
+    <div class="project-list" id="projectList"></div>
+    <div class="modal-footer">
+      <span style="font-size:11px;color:var(--text-subtle);margin-right:auto;">所有專案皆自動儲存在此裝置的瀏覽器中</span>
+      <button class="pill-btn" id="btnDoneProjectsModal">完成</button>
+    </div>
+  </div>
+</div>
+
 <!-- Print Sheet -->
 <div id="printSheet"></div>
 
@@ -1329,6 +1374,8 @@
   'use strict';
 
   const STORAGE_KEY = 'stageflow_formation_project_v1';
+  const PROJECTS_STORAGE_KEY = 'stageflow_projects_v2';
+  const ACTIVE_PROJECT_KEY = 'stageflow_active_project_v2';
   const PALETTE = [
     '#ef4444', '#f97316', '#eab308', '#22c55e',
     '#06b6d4', '#3b82f6', '#6366f1', '#ec4899',
@@ -1571,8 +1618,40 @@
     };
   }
 
+  function createBlankProject(num = 1) {
+    const dancers = [
+      { id: 'd1', name: '舞者 1', code: 'D01', group: '前排', color: '#ef4444', shape: 'circle', size: 1 },
+      { id: 'd2', name: '舞者 2', code: 'D02', group: '前排', color: '#f97316', shape: 'circle', size: 1 },
+      { id: 'd3', name: '舞者 3', code: 'D03', group: '前排', color: '#eab308', shape: 'circle', size: 1 },
+      { id: 'd4', name: '舞者 4', code: 'D04', group: '前排', color: '#22c55e', shape: 'circle', size: 1 },
+      { id: 'd5', name: '舞者 5', code: 'D05', group: '後排', color: '#3b82f6', shape: 'circle', size: 1 },
+      { id: 'd6', name: '舞者 6', code: 'D06', group: '後排', color: '#a855f7', shape: 'circle', size: 1 },
+    ];
+    const w = 10, d = 6;
+    return {
+      title: `新專案 ${num}`,
+      stageWidth: w,
+      stageDepth: d,
+      bpm: 120,
+      dancers,
+      props: [],
+      formations: [
+        {
+          id: uid('f'), name: '隊型 1', color: '#3b82f6', duration: 2.5, transition: 1.5, easing: 'easeInOut',
+          note: '', positions: makePositions(dancers, 'line', w, d), curves: {}
+        },
+        {
+          id: uid('f'), name: '隊型 2', color: '#ec4899', duration: 2.5, transition: 1.5, easing: 'easeInOut',
+          note: '', positions: makePositions(dancers, 'v', w, d), curves: {}
+        }
+      ]
+    };
+  }
+
   // ── App State ──
-  let project = loadProject();
+  let projectsStore = loadProjectsStore();
+  let activeProjectId = projectsStore.activeId;
+  let project = getActiveProjectEntry().data;
   let history = { stack: [clone(project)], index: 0 };
   let ui = {
     view: '2d', // '2d' | '3d' | 'audience'
@@ -1622,17 +1701,71 @@
   const wCtx = waveCanvas.getContext('2d');
 
   // ── Persistence & Undo/Redo ──
-  function loadProject() {
+  function isValidProjectData(p) {
+    return p && Array.isArray(p.dancers) && Array.isArray(p.formations) && p.formations.length > 0;
+  }
+
+  function loadProjectsStore() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.dancers) && Array.isArray(parsed.formations) && parsed.formations.length > 0) {
-          return parsed;
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.length > 0) {
+          const valid = list.filter(item => item && item.id && isValidProjectData(item.data));
+          if (valid.length > 0) {
+            const savedActive = localStorage.getItem(ACTIVE_PROJECT_KEY);
+            const activeId = valid.some(x => x.id === savedActive) ? savedActive : valid[0].id;
+            return { items: valid, activeId };
+          }
+        }
+      }
+      // Seamless migration from legacy v1 single-project storage
+      const legacyRaw = localStorage.getItem(STORAGE_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (isValidProjectData(parsed)) {
+          const id = uid('proj');
+          const store = { items: [{ id, updatedAt: Date.now(), data: parsed }], activeId: id };
+          localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(store.items));
+          localStorage.setItem(ACTIVE_PROJECT_KEY, id);
+          return store;
         }
       }
     } catch (e) {}
-    return createDemoProject();
+    const id = uid('proj');
+    return { items: [{ id, updatedAt: Date.now(), data: createDemoProject() }], activeId: id };
+  }
+
+  function getActiveProjectEntry() {
+    let entry = projectsStore.items.find(x => x.id === activeProjectId);
+    if (!entry) {
+      entry = projectsStore.items[0];
+      activeProjectId = entry.id;
+    }
+    return entry;
+  }
+
+  function persistProjectsStore() {
+    try {
+      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projectsStore.items));
+      localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId);
+      $('saveText').textContent = '已自動儲存';
+    } catch (e) {
+      $('saveText').textContent = '儲存失敗';
+    }
+    updateProjectCountBadge();
+  }
+
+  function updateProjectCountBadge() {
+    const el = $('projectCountBadge');
+    if (el) el.textContent = String(projectsStore.items.length);
+  }
+
+  function formatRelativeTime(ts) {
+    if (!ts) return '剛剛';
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   let saveTimer = null;
@@ -1643,17 +1776,138 @@
       if (history.stack.length > 60) history.stack.shift();
       history.index = history.stack.length - 1;
     }
+    const entry = getActiveProjectEntry();
+    entry.data = project;
+    entry.updatedAt = Date.now();
     updateUndoButtons();
     $('saveText').textContent = '儲存中...';
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-        $('saveText').textContent = '已自動儲存';
-      } catch (e) {
-        $('saveText').textContent = '儲存失敗';
-      }
-    }, 180);
+    saveTimer = setTimeout(persistProjectsStore, 180);
+  }
+
+  function switchProject(id) {
+    const target = projectsStore.items.find(x => x.id === id);
+    if (!target) return;
+    if (ui.playing) setPlaying(false);
+    // Flush current project immediately before switching
+    const curr = getActiveProjectEntry();
+    curr.data = project;
+    curr.updatedAt = Date.now();
+
+    // Clear audio safely when changing projects
+    if (audio.el) { audio.el.pause(); audio.el = null; }
+    if (audio.url) { URL.revokeObjectURL(audio.url); audio.url = null; }
+    audio.peaks = []; audio.name = '';
+    $('audioFileName').textContent = '尚未匯入音樂（使用模擬節拍波形）';
+    $('btnRemoveAudio').style.display = 'none';
+
+    activeProjectId = target.id;
+    projectsStore.activeId = target.id;
+    project = target.data;
+    history = { stack: [clone(project)], index: 0 };
+    ui.activeFormIdx = 0;
+    ui.currentTime = 0;
+    ui.selectedDancers.clear();
+    ui.selectedPropId = null;
+    ui.highlightDancerId = '';
+    persistProjectsStore();
+    renderAll();
+    updateUndoButtons();
+    if ($('projectsModal').classList.contains('open')) renderProjectsModal();
+    toast(`已切換至「${project.title || '未命名專案'}」`);
+  }
+
+  function createAndSwitchProject(data, toastMsg) {
+    const curr = getActiveProjectEntry();
+    curr.data = project;
+    curr.updatedAt = Date.now();
+    const id = uid('proj');
+    projectsStore.items.unshift({ id, updatedAt: Date.now(), data });
+    persistProjectsStore();
+    switchProject(id);
+    toast(toastMsg);
+  }
+
+  function renderProjectsModal() {
+    $('projectsSummaryText').textContent = `共 ${projectsStore.items.length} 個專案`;
+    const list = $('projectList');
+    list.innerHTML = '';
+    projectsStore.items.forEach(item => {
+      const p = item.data;
+      const isActive = item.id === activeProjectId;
+      const card = document.createElement('div');
+      card.className = 'project-card' + (isActive ? ' active' : '');
+      card.innerHTML = `
+        <div class="project-card-main">
+          <div class="project-card-title">
+            <span>${escapeHtml(p.title || '未命名專案')}</span>
+            ${isActive ? '<span class="proj-badge-active">使用中</span>' : ''}
+          </div>
+          <div class="proj-meta">${p.dancers.length} 位舞者 · ${p.formations.length} 個隊型 · ${p.stageWidth}×${p.stageDepth}m · 更新於 ${formatRelativeTime(item.updatedAt)}</div>
+        </div>
+        <div class="proj-actions">
+          <button data-act="rename" title="重新命名">改名</button>
+          <button data-act="dup" title="複製專案">複製</button>
+          <button data-act="export" title="匯出 JSON">匯出</button>
+          <button data-act="del" class="danger" title="刪除專案" ${projectsStore.items.length <= 1 ? 'disabled' : ''}>刪除</button>
+        </div>
+      `;
+      card.addEventListener('click', e => {
+        const actBtn = e.target.closest('button[data-act]');
+        if (actBtn) {
+          e.stopPropagation();
+          const act = actBtn.dataset.act;
+          if (act === 'rename') {
+            const next = prompt('請輸入新的專案名稱：', p.title || '');
+            if (next && next.trim()) {
+              p.title = next.trim();
+              item.updatedAt = Date.now();
+              if (isActive) $('projectTitle').value = p.title;
+              persistProjectsStore();
+              renderProjectsModal();
+            }
+          } else if (act === 'dup') {
+            const copy = clone(p);
+            copy.title = (p.title || '專案') + ' (複製)';
+            createAndSwitchProject(copy, `已複製「${copy.title}」`);
+          } else if (act === 'export') {
+            downloadProjectJson(p);
+          } else if (act === 'del') {
+            if (projectsStore.items.length <= 1) return;
+            if (!confirm(`確定要刪除專案「${p.title || '未命名專案'}」嗎？此動作無法復原。`)) return;
+            projectsStore.items = projectsStore.items.filter(x => x.id !== item.id);
+            if (isActive) {
+              activeProjectId = projectsStore.items[0].id;
+              project = projectsStore.items[0].data;
+              history = { stack: [clone(project)], index: 0 };
+              ui.activeFormIdx = 0;
+              ui.currentTime = 0;
+              ui.selectedDancers.clear();
+              renderAll();
+              updateUndoButtons();
+            }
+            persistProjectsStore();
+            renderProjectsModal();
+            toast('已刪除專案');
+          }
+          return;
+        }
+        if (!isActive) switchProject(item.id);
+        $('projectsModal').classList.remove('open');
+      });
+      list.appendChild(card);
+    });
+  }
+
+  function downloadProjectJson(proj) {
+    const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${proj.title || 'stageflow_project'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('已下載專案檔');
   }
 
   function updateUndoButtons() {
@@ -2846,6 +3100,7 @@
 
   function renderAll() {
     $('projectTitle').value = project.title || '新舞碼排練';
+    updateProjectCountBadge();
     $('btnStageSize').textContent = `舞台 · ${project.stageWidth.toFixed(1)} × ${project.stageDepth.toFixed(1)} m`;
     $('bpmInput').value = project.bpm || 120;
     $('bpmBadge').textContent = `${project.bpm || 120} BPM`;
@@ -3537,16 +3792,7 @@
     `;
     setTimeout(() => window.print(), 120);
   };
-  $('actExportJSON').onclick = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.title || 'stageflow_project'}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast('已下載專案檔');
-  };
+  $('actExportJSON').onclick = () => downloadProjectJson(project);
   $('actImportJSON').onclick = () => $('importJsonInput').click();
   $('importJsonInput').onchange = e => {
     const file = e.target.files[0];
@@ -3555,19 +3801,33 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (!parsed.dancers || !parsed.formations) throw new Error();
-        project = parsed;
-        ui.activeFormIdx = 0;
-        ui.currentTime = 0;
-        ui.selectedDancers.clear();
-        saveProject(true);
-        renderAll();
-        toast('專案檔已匯入');
+        if (!isValidProjectData(parsed)) throw new Error();
+        createAndSwitchProject(parsed, `已匯入為新專案「${parsed.title || '未命名專案'}」`);
       } catch (err) {
         toast('檔案格式不正確');
       }
+      e.target.value = '';
     };
     reader.readAsText(file);
+  };
+
+  // Projects manager modal listeners
+  $('btnProjects').onclick = () => { renderProjectsModal(); $('projectsModal').classList.add('open'); };
+  $('btnCloseProjectsModal').onclick = () => $('projectsModal').classList.remove('open');
+  $('btnDoneProjectsModal').onclick = () => $('projectsModal').classList.remove('open');
+  $('projectsModal').addEventListener('click', e => {
+    if (e.target === $('projectsModal')) $('projectsModal').classList.remove('open');
+  });
+  $('btnNewBlankProject').onclick = () => {
+    const data = createBlankProject(projectsStore.items.length + 1);
+    createAndSwitchProject(data, `已建立「${data.title}」`);
+    renderProjectsModal();
+  };
+  $('btnNewDemoProject').onclick = () => {
+    const data = createDemoProject();
+    data.title = `示範舞碼 ${projectsStore.items.length + 1}`;
+    createAndSwitchProject(data, `已建立「${data.title}」`);
+    renderProjectsModal();
   };
   $('actResetDemo').onclick = () => {
     if (!confirm('確定要重設為示範舞碼嗎？目前的編排將會被覆蓋。')) return;
