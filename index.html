@@ -1174,6 +1174,7 @@
           <button class="pill-btn" data-add-prop="speaker">＋ 音箱</button>
           <button class="pill-btn" data-add-prop="mic">＋ 麥克風架</button>
           <button class="pill-btn" data-add-prop="sofa">＋ 長椅</button>
+          <button class="pill-btn" data-add-prop="glowstick" style="grid-column:1 / -1;border-color:#67e8f9;background:#ecfeff;color:#0e7490;">＋ 螢光棒</button>
         </div>
         <div id="propInspector"></div>
         <div class="dancer-list" id="propList"></div>
@@ -2562,6 +2563,52 @@
     sCtx.save();
     sCtx.translate(sp.x, sp.y);
     sCtx.rotate((p.rot || 0) * Math.PI / 180);
+
+    if (p.type === 'glowstick') {
+      const len = Math.max(26, pw);
+      const thick = Math.max(6, pd * 0.85);
+      const col = p.color || '#22d3ee';
+
+      // Soft neon outer aura
+      const grad = sCtx.createRadialGradient(0, 0, thick * 0.4, 0, 0, len * 0.72);
+      grad.addColorStop(0, hexAlpha(col, 0.62));
+      grad.addColorStop(1, hexAlpha(col, 0));
+      sCtx.fillStyle = grad;
+      sCtx.beginPath();
+      sCtx.ellipse(0, 0, len * 0.72, len * 0.42, 0, 0, Math.PI * 2);
+      sCtx.fill();
+
+      // Handle grip on left end
+      const gripW = len * 0.28;
+      sCtx.fillStyle = '#334155';
+      sCtx.strokeStyle = isSel ? '#60a5fa' : 'rgba(255,255,255,0.5)';
+      sCtx.lineWidth = isSel ? 2 : 1;
+      sCtx.beginPath();
+      sCtx.roundRect(-len / 2, -thick / 2, gripW, thick, thick / 2);
+      sCtx.fill();
+      sCtx.stroke();
+
+      // Glowing tube
+      sCtx.shadowColor = col;
+      sCtx.shadowBlur = 14;
+      sCtx.fillStyle = col;
+      sCtx.strokeStyle = isSel ? '#60a5fa' : '#ffffff';
+      sCtx.lineWidth = isSel ? 2 : 0.8;
+      sCtx.beginPath();
+      sCtx.roundRect(-len / 2 + gripW - 2, -thick / 2, len - gripW + 2, thick, thick / 2);
+      sCtx.fill();
+      sCtx.shadowBlur = 0;
+      sCtx.stroke();
+
+      // Bright inner core
+      sCtx.fillStyle = 'rgba(255,255,255,0.75)';
+      sCtx.beginPath();
+      sCtx.roundRect(-len / 2 + gripW + 1, -thick * 0.2, len - gripW - 5, thick * 0.4, thick * 0.2);
+      sCtx.fill();
+      sCtx.restore();
+      return;
+    }
+
     sCtx.fillStyle = p.color || '#475569';
     sCtx.strokeStyle = isSel ? '#60a5fa' : 'rgba(255,255,255,0.45)';
     sCtx.lineWidth = isSel ? 2.5 : 1.2;
@@ -2721,6 +2768,37 @@
     items.forEach(it => {
       if (it.type === 'prop') {
         const pr = it.pr;
+        if (pr.type === 'glowstick') {
+          const base = proj(pr.x, 0.25, pr.y);
+          const mid = proj(pr.x, 0.55, pr.y);
+          const top = proj(pr.x, 1.15, pr.y);
+          if (base && mid && top) {
+            const col = pr.color || '#22d3ee';
+            const glowR = clamp(mid.s * 0.48, 12, 34);
+            const g = sCtx.createRadialGradient(top.x, (mid.y + top.y) / 2, 2, top.x, (mid.y + top.y) / 2, glowR);
+            g.addColorStop(0, hexAlpha(col, 0.72));
+            g.addColorStop(1, hexAlpha(col, 0));
+            sCtx.save();
+            sCtx.fillStyle = g;
+            sCtx.beginPath();
+            sCtx.arc(top.x, (mid.y + top.y) / 2, glowR, 0, Math.PI * 2);
+            sCtx.fill();
+            sCtx.lineCap = 'round';
+            sCtx.strokeStyle = '#334155';
+            sCtx.lineWidth = clamp(base.s * 0.08, 3, 7);
+            sCtx.beginPath(); sCtx.moveTo(base.x, base.y); sCtx.lineTo(mid.x, mid.y); sCtx.stroke();
+            sCtx.strokeStyle = col;
+            sCtx.lineWidth = clamp(mid.s * 0.09, 3.5, 8);
+            sCtx.shadowColor = col; sCtx.shadowBlur = 12;
+            sCtx.beginPath(); sCtx.moveTo(mid.x, mid.y); sCtx.lineTo(top.x, top.y); sCtx.stroke();
+            sCtx.shadowBlur = 0;
+            sCtx.strokeStyle = 'rgba(255,255,255,0.85)';
+            sCtx.lineWidth = Math.max(1.2, clamp(mid.s * 0.035, 1.2, 3));
+            sCtx.beginPath(); sCtx.moveTo(mid.x, mid.y); sCtx.lineTo(top.x, top.y); sCtx.stroke();
+            sCtx.restore();
+          }
+          return;
+        }
         const h = pr.type === 'platform' ? 0.38 : (pr.type === 'table' ? 0.78 : (pr.type === 'mic' ? 1.45 : 0.65));
         const pw = pr.w / 2, pd = pr.d / 2;
         const col = pr.color || '#475569';
@@ -3104,7 +3182,7 @@
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, c.width, c.height);
-        const count = p.previewCount || Math.min(10, Math.max(5, project.dancers.length));
+        const count = p.previewCount || Math.min(10, Math.max(1, project.dancers.length));
         const sample = p.gen(count, 10, 6);
         sample.forEach((pt, i) => {
           const sx = (pt.x / 10 + 0.5) * (c.width - 20) + 10;
@@ -3138,6 +3216,8 @@
     toast(`已套用隊型：${preset.name}`);
   }
 
+  const GLOW_COLORS = ['#22d3ee', '#f472b6', '#4ade80', '#fde047', '#c084fc', '#fb923c', '#ef4444', '#f8fafc'];
+
   function renderProps() {
     $('propCount').textContent = project.props.length;
     const insp = $('propInspector');
@@ -3151,16 +3231,25 @@
           </div>
           <div class="field"><label>名稱</label><input id="edPLabel" value="${escapeAttr(sel.label)}" /></div>
           <div class="form-row">
-            <div class="field"><label>寬 (m)</label><input id="edPW" type="number" step="0.1" min="0.3" max="10" value="${sel.w}" /></div>
-            <div class="field"><label>深 (m)</label><input id="edPD" type="number" step="0.1" min="0.3" max="10" value="${sel.d}" /></div>
+            <div class="field"><label>寬 (m)</label><input id="edPW" type="number" step="0.1" min="0.2" max="10" value="${sel.w}" /></div>
+            <div class="field"><label>深 (m)</label><input id="edPD" type="number" step="0.1" min="0.1" max="10" value="${sel.d}" /></div>
           </div>
           <div class="field"><label>旋轉角度 (${sel.rot || 0}°)</label><input id="edPRot" type="range" min="-180" max="180" value="${sel.rot || 0}" /></div>
+          <div class="field">
+            <label>顏色</label>
+            <div class="color-row">
+              ${(sel.type === 'glowstick' ? GLOW_COLORS : PALETTE.slice(0, 8)).map(c => `<button class="color-chip ${sel.color === c ? 'active' : ''}" data-pcolor="${c}" style="background:${c};border-color:${sel.color === c ? '#0f172a' : 'rgba(15,23,42,0.18)'}"></button>`).join('')}
+            </div>
+          </div>
         </div>
       `;
       $('edPLabel').oninput = e => { sel.label = e.target.value; saveProject(false); renderPropsListOnly(); drawStage(); };
-      $('edPW').oninput = e => { sel.w = clamp(Number(e.target.value) || 0.8, 0.3, 10); saveProject(false); drawStage(); };
-      $('edPD').oninput = e => { sel.d = clamp(Number(e.target.value) || 0.8, 0.3, 10); saveProject(false); drawStage(); };
+      $('edPW').oninput = e => { sel.w = clamp(Number(e.target.value) || 0.75, 0.2, 10); saveProject(false); drawStage(); };
+      $('edPD').oninput = e => { sel.d = clamp(Number(e.target.value) || 0.16, 0.1, 10); saveProject(false); drawStage(); };
       $('edPRot').oninput = e => { sel.rot = Number(e.target.value); saveProject(false); drawStage(); };
+      insp.querySelectorAll('[data-pcolor]').forEach(btn => {
+        btn.onclick = () => { sel.color = btn.dataset.pcolor; saveProject(true); renderProps(); drawStage(); };
+      });
       $('btnDelProp').onclick = () => {
         project.props = project.props.filter(p => p.id !== sel.id);
         ui.selectedPropId = null;
@@ -3376,7 +3465,9 @@
     for (let i = project.props.length - 1; i >= 0; i--) {
       const pr = project.props[i];
       const sp = worldToScreen(pr.x, pr.y);
-      if (Math.abs(pt.x - sp.x) <= (pr.w * stageRect.scale) / 2 && Math.abs(pt.y - sp.y) <= (pr.d * stageRect.scale) / 2) {
+      const halfW = Math.max(16, (pr.w * stageRect.scale) / 2);
+      const halfH = Math.max(16, (pr.d * stageRect.scale) / 2);
+      if (Math.abs(pt.x - sp.x) <= halfW && Math.abs(pt.y - sp.y) <= halfH) {
         ui.selectedPropId = pr.id;
         ui.selectedDancers.clear();
         drag = { type: 'prop', propId: pr.id, startW: screenToWorld(pt.x, pt.y), startPos: { x: pr.x, y: pr.y }, moved: false };
@@ -3641,12 +3732,14 @@
     platform: { label: '平台', w: 2.2, d: 1.2, color: '#334155' },
     speaker: { label: '音箱', w: 0.7, d: 0.7, color: '#1e293b' },
     mic: { label: '麥克風', w: 0.5, d: 0.5, color: '#64748b' },
-    sofa: { label: '長椅', w: 2.0, d: 0.75, color: '#4f46e5' }
+    sofa: { label: '長椅', w: 2.0, d: 0.75, color: '#4f46e5' },
+    glowstick: { label: '螢光棒', w: 0.75, d: 0.16, color: '#22d3ee' }
   };
   document.querySelectorAll('[data-add-prop]').forEach(btn => {
     btn.onclick = () => {
       const def = PROP_DEFS[btn.dataset.addProp];
-      const p = { id: uid('p'), type: btn.dataset.addProp, label: def.label, w: def.w, d: def.d, x: 0, y: 0, rot: 0, color: def.color };
+      const offset = (project.props.length % 5) * 0.45 - (project.props.length ? 0.5 : 0);
+      const p = { id: uid('p'), type: btn.dataset.addProp, label: def.label, w: def.w, d: def.d, x: round2(clamp(offset, -2, 2)), y: 0, rot: btn.dataset.addProp === 'glowstick' ? -25 : 0, color: def.color };
       project.props.push(p);
       ui.selectedPropId = p.id;
       ui.selectedDancers.clear();
