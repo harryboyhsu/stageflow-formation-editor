@@ -995,7 +995,10 @@
           <button class="pill-btn primary" id="btnUploadAudio" style="width:100%;">上傳音訊 (MP3 / WAV / M4A)</button>
           <input type="file" id="audioFileInput" accept="audio/*" hidden />
           <div id="audioFileName" style="font-size:11.5px;color:var(--text-muted);text-align:center;">尚未匯入音樂（使用模擬八拍波形）</div>
-          <button class="pill-btn danger sm" id="btnRemoveAudio" style="display:none;width:100%;">移除音樂</button>
+          <div style="display:flex;gap:5px;">
+            <button class="pill-btn sm" id="btnAutoBeat" style="display:none;flex:1;">自動偵測節拍</button>
+            <button class="pill-btn danger sm" id="btnRemoveAudio" style="display:none;flex:1;">移除音樂</button>
+          </div>
         </div>
         <div class="edit-box">
           <div class="form-row">
@@ -1009,8 +1012,8 @@
             </div>
           </div>
           <div class="field">
-            <label for="beatOffsetInput">第一拍偏移 (<span id="beatOffsetVal">0.0</span> 秒)</label>
-            <input type="range" id="beatOffsetInput" min="0" max="5" step="0.1" value="0" />
+            <label for="beatOffsetInput">第一拍偏移 (<span id="beatOffsetVal">0.00</span> 秒)</label>
+            <input type="range" id="beatOffsetInput" min="0" max="5" step="0.05" value="0" />
           </div>
           <div class="field">
             <label>依八拍快速設定目前隊型時長</label>
@@ -1477,7 +1480,7 @@
     cam: { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: 'iso' }
   };
 
-  let audio = { el: null, peaks: [], name: '', muted: false, url: null };
+  let audio = { el: null, buffer: null, duration: 0, peaks: [], name: '', muted: false, url: null };
   let drag = null, stageRect = { x: 0, y: 0, w: 100, h: 100, scale: 50 }, tapTimes = [];
 
   const stageCanvas = $('stageCanvas'), sCtx = stageCanvas.getContext('2d');
@@ -1588,7 +1591,9 @@
       segs.push({ type: 'hold', idx: i, start: t, end: t + hold, dur: hold });
       t += hold;
     });
-    return { segs, total: Math.max(0.5, t) };
+    const formationsTotal = Math.max(0.5, t);
+    const total = Math.max(formationsTotal, audio.duration || 0);
+    return { segs, formationsTotal, total };
   }
   function getFormationStartTime(idx) {
     const s = getTimelineSegments().segs.find(x => x.type === 'hold' && x.idx === idx);
@@ -2128,7 +2133,7 @@
 
   // ── 8-Count Ruler & Waveform ──
   function drawRulerAndWave() {
-    const { segs, total } = getTimelineSegments();
+    const { segs, formationsTotal, total } = getTimelineSegments();
     const bpm = project.bpm || 120;
     const secPerBeat = 60 / bpm;
     const offset = Number(project.beatOffset) || 0;
@@ -2137,18 +2142,24 @@
     const rr = resizeCanvas(rulerCanvas);
     rCtx.save(); rCtx.scale(rr.dpr, rr.dpr); rCtx.clearRect(0, 0, rr.width, rr.height);
     const totalBeats = Math.ceil((total - offset) / secPerBeat);
+    const pxPerEight = (8 * secPerBeat / total) * rr.width;
+    const labelStep = pxPerEight < 28 ? Math.ceil(28 / Math.max(4, pxPerEight)) : 1;
     for (let b = 0; b <= totalBeats; b++) {
       const t = offset + b * secPerBeat;
       if (t < 0 || t > total) continue;
       const x = (t / total) * rr.width;
       const isEight = b % 8 === 0, isFive = b % 8 === 4;
+      if (!isEight && pxPerEight < 22) continue;
       rCtx.strokeStyle = isEight ? '#64748b' : (isFive ? '#94a3b8' : '#cbd5e1');
-      rCtx.lineWidth = isEight ? 1.5 : 1;
+      rCtx.lineWidth = isEight ? 1.4 : 1;
       rCtx.beginPath(); rCtx.moveTo(x, isEight ? 2 : 9); rCtx.lineTo(x, rr.height); rCtx.stroke();
       if (isEight) {
-        rCtx.fillStyle = '#334155'; rCtx.font = '700 10px sans-serif';
-        rCtx.fillText(`第${b / 8 + 1}八拍`, x + 3, 11);
-      } else if (isFive && (rr.width / Math.max(1, totalBeats)) > 11) {
+        const eightNum = Math.round(b / 8) + 1;
+        if ((eightNum - 1) % labelStep === 0) {
+          rCtx.fillStyle = '#334155'; rCtx.font = '700 10px sans-serif';
+          rCtx.fillText(pxPerEight >= 52 ? `第${eightNum}八拍` : `${eightNum}`, x + 3, 11);
+        }
+      } else if (isFive && pxPerEight >= 64) {
         rCtx.fillStyle = '#94a3b8'; rCtx.font = '600 9px sans-serif';
         rCtx.fillText('5', x + 2, 12);
       }
@@ -2163,15 +2174,24 @@
       wCtx.fillStyle = s.type === 'hold' ? hexAlpha(project.formations[s.idx].color || '#3b82f6', 0.14) : 'rgba(148,163,184,0.1)';
       wCtx.fillRect(x0, 0, x1 - x0, wr.height);
     });
-    const bars = Math.max(40, Math.floor(wr.width / 4)), step = wr.width / bars;
+    // Subtle boundary line where choreographed formations currently end
+    if (audio.duration > formationsTotal + 0.1) {
+      const endX = (formationsTotal / total) * wr.width;
+      wCtx.strokeStyle = 'rgba(100, 116, 139, 0.5)';
+      wCtx.setLineDash([3, 3]);
+      wCtx.beginPath(); wCtx.moveTo(endX, 0); wCtx.lineTo(endX, wr.height); wCtx.stroke();
+      wCtx.setLineDash([]);
+    }
+    const bars = Math.max(60, Math.floor(wr.width / 3.5)), step = wr.width / bars;
     for (let i = 0; i < bars; i++) {
       const t = (i / bars) * total;
       const seg = segs.find(s => t >= s.start && t <= s.end);
-      const col = seg && seg.type === 'hold' ? (project.formations[seg.idx].color || '#3b82f6') : '#94a3b8';
+      const uncovered = t > formationsTotal;
+      const col = uncovered ? '#94a3b8' : (seg && seg.type === 'hold' ? (project.formations[seg.idx].color || '#3b82f6') : '#94a3b8');
       const amp = audio.peaks.length > 0 ? (audio.peaks[Math.floor((i / bars) * audio.peaks.length)] || 0.1) : (0.2 + 0.56 * Math.abs(Math.sin((t * bpm / 60) * Math.PI)) * (0.65 + 0.35 * Math.sin(i * 0.43)));
       const bh = Math.max(3, amp * (wr.height - 6));
-      wCtx.fillStyle = hexAlpha(col, t <= ui.currentTime ? 0.92 : 0.48);
-      wCtx.fillRect(i * step + 1, (wr.height - bh) / 2, Math.max(1.5, step - 2), bh);
+      wCtx.fillStyle = hexAlpha(col, t <= ui.currentTime ? (uncovered ? 0.65 : 0.92) : (uncovered ? 0.3 : 0.48));
+      wCtx.fillRect(i * step + 1, (wr.height - bh) / 2, Math.max(1.4, step - 1.6), bh);
     }
     const px = clamp((ui.currentTime / total) * wr.width, 0, wr.width);
     wCtx.strokeStyle = '#0f172a'; wCtx.lineWidth = 2; wCtx.beginPath(); wCtx.moveTo(px, 0); wCtx.lineTo(px, wr.height); wCtx.stroke();
@@ -2491,8 +2511,8 @@
     $('btnStageSize').textContent = `舞台 · ${project.stageWidth.toFixed(1)} × ${project.stageDepth.toFixed(1)} m · ${fl}`;
     $('bpmInput').value = project.bpm || 120;
     $('beatOffsetInput').value = project.beatOffset || 0;
-    $('beatOffsetVal').textContent = Number(project.beatOffset || 0).toFixed(1);
-    $('trackBadge').textContent = audio.name ? audio.name.slice(0, 12) : '＋ 新增音樂';
+    $('beatOffsetVal').textContent = Number(project.beatOffset || 0).toFixed(2);
+    updateTrackBadgeLabel();
     updateDisplayChecks();
     renderDancers();
     renderPresets();
@@ -2516,9 +2536,10 @@
     const curr = getActiveProjectEntry(); curr.data = project; curr.updatedAt = Date.now();
     if (audio.el) { audio.el.pause(); audio.el = null; }
     if (audio.url) { URL.revokeObjectURL(audio.url); audio.url = null; }
-    audio.peaks = []; audio.name = '';
+    audio.peaks = []; audio.name = ''; audio.buffer = null; audio.duration = 0;
     $('audioFileName').textContent = '尚未匯入音樂（使用模擬八拍波形）';
     $('btnRemoveAudio').style.display = 'none';
+    $('btnAutoBeat').style.display = 'none';
     activeProjectId = target.id; projectsStore.activeId = target.id; project = target.data;
     if (!project.floorColor) project.floorColor = 'dark';
     if (!Array.isArray(project.versions)) project.versions = [];
@@ -2682,16 +2703,27 @@
     if (!ui.playing) return;
     const dt = (ts - lastTs) / 1000; lastTs = ts;
     const { segs, total } = getTimelineSegments();
-    ui.currentTime += dt * ui.speed;
+    if (audio.el && !audio.el.paused && !audio.el.ended) {
+      ui.currentTime = audio.el.currentTime;
+    } else {
+      ui.currentTime += dt * ui.speed;
+    }
     if (ui.loopMode === 'form') {
       const fSeg = segs.find(s => s.type === 'hold' && s.idx === ui.activeFormIdx);
       const loopStart = ui.activeFormIdx > 0 ? (segs.find(s => s.type === 'trans' && s.toIdx === ui.activeFormIdx)?.start ?? fSeg.start) : fSeg.start;
-      if (ui.currentTime >= fSeg.end) ui.currentTime = loopStart;
-    } else if (ui.currentTime >= total) {
-      if (ui.loopMode === 'all') { ui.currentTime = 0; if (audio.el) { audio.el.currentTime = 0; audio.el.play().catch(() => {}); } }
-      else { ui.currentTime = total; setPlaying(false); updateTimecode(); return; }
+      if (ui.currentTime >= fSeg.end) {
+        ui.currentTime = loopStart;
+        if (audio.el) audio.el.currentTime = Math.min(loopStart, Math.max(0, (audio.el.duration || loopStart) - 0.05));
+      }
+    } else if (ui.currentTime >= total || (audio.el && audio.el.ended)) {
+      if (ui.loopMode === 'all') {
+        ui.currentTime = 0;
+        if (audio.el) { audio.el.currentTime = 0; audio.el.play().catch(() => {}); }
+      } else {
+        ui.currentTime = total; setPlaying(false); updateTimecode(); return;
+      }
     }
-    const seg = segs.find(s => ui.currentTime >= s.start && ui.currentTime <= s.end);
+    const seg = segs.find(s => ui.currentTime >= s.start && ui.currentTime <= s.end) || segs[segs.length - 1];
     if (seg) {
       const idx = seg.type === 'hold' ? seg.idx : seg.toIdx;
       if (idx !== ui.activeFormIdx) {
@@ -2969,6 +3001,95 @@
   $('btnAddComment').onclick = submitComment;
   $('commentInput').onkeydown = e => { if (e.key === 'Enter') submitComment(); };
 
+  // ── Auto Beat & First-Beat Offset Detection ──
+  function detectTempoAndOffset(buf) {
+    const sr = buf.sampleRate;
+    const raw = buf.getChannelData(0);
+    // Analyze up to 60 seconds starting from 10% into the track (usually where beat is steady)
+    const maxSamples = Math.min(raw.length, Math.floor(sr * 60));
+    const startSample = raw.length > sr * 80 ? Math.floor(raw.length * 0.1) : 0;
+    const hop = Math.max(1, Math.floor(sr * 0.01)); // 10ms window
+    const frames = Math.floor(maxSamples / hop);
+    if (frames < 200) return { bpm: 120, offset: 0 };
+
+    const rms = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) {
+      let sum = 0;
+      const base = startSample + i * hop;
+      for (let j = 0; j < hop; j += 4) {
+        const v = raw[base + j] || 0;
+        sum += v * v;
+      }
+      rms[i] = Math.sqrt(sum / Math.max(1, hop / 4));
+    }
+
+    // Positive energy flux (onset strength)
+    const onset = new Float32Array(frames);
+    for (let i = 1; i < frames; i++) {
+      const diff = rms[i] - rms[i - 1];
+      onset[i] = diff > 0 ? diff : 0;
+    }
+
+    // Autocorrelation across 68–190 BPM with gentle perceptual weighting
+    const hopSec = hop / sr;
+    const minLag = Math.max(1, Math.floor(60 / (190 * hopSec)));
+    const maxLag = Math.min(frames - 1, Math.ceil(60 / (68 * hopSec)));
+    let bestLag = Math.round(60 / (120 * hopSec));
+    let bestScore = -1;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let score = 0;
+      const limit = frames - lag;
+      for (let i = 0; i < limit; i++) score += onset[i] * onset[i + lag];
+      const bpmCand = 60 / (lag * hopSec);
+      // Slight preference toward common dance tempos (90–155 BPM)
+      const weight = 1 - 0.18 * Math.pow((bpmCand - 124) / 68, 2);
+      const weighted = score * weight;
+      if (weighted > bestScore) { bestScore = weighted; bestLag = lag; }
+    }
+    const bpm = clamp(Math.round(60 / (bestLag * hopSec)), 60, 200);
+
+    // Estimate first-beat phase offset using the first 25s of the track
+    const offFrames = Math.min(frames, Math.floor(25 / hopSec));
+    const secPerBeat = 60 / bpm;
+    const steps = 40;
+    let bestOff = 0, bestPhaseScore = -1;
+    for (let s = 0; s < steps; s++) {
+      const phase = (s / steps) * secPerBeat;
+      let sc = 0;
+      for (let t = phase; t < offFrames * hopSec; t += secPerBeat) {
+        const idx = Math.floor(t / hopSec);
+        if (idx >= 0 && idx < onset.length) sc += onset[idx];
+      }
+      if (sc > bestPhaseScore) { bestPhaseScore = sc; bestOff = phase; }
+    }
+    const offset = clamp(Math.round(bestOff * 20) / 20, 0, 5);
+    return { bpm, offset };
+  }
+
+  function applyDetectedBeat(buf) {
+    const res = detectTempoAndOffset(buf);
+    project.bpm = res.bpm;
+    project.beatOffset = res.offset;
+    $('bpmInput').value = res.bpm;
+    $('beatOffsetInput').value = res.offset;
+    $('beatOffsetVal').textContent = res.offset.toFixed(2);
+    updateTrackBadgeLabel();
+    saveProject(false);
+    updateTimecode();
+    renderTimeline();
+    drawRulerAndWave();
+    return res;
+  }
+
+  function updateTrackBadgeLabel() {
+    if (audio.name) {
+      const shortName = audio.name.replace(/\.[^.]+$/, '').slice(0, 10);
+      $('trackBadge').textContent = `${shortName} · ${project.bpm || 120} BPM`;
+    } else {
+      $('trackBadge').textContent = '＋ 新增音樂';
+    }
+  }
+
   // Music
   $('trackBadge').onclick = () => switchTab('music');
   $('btnUploadAudio').onclick = () => $('audioFileInput').click();
@@ -2977,21 +3098,37 @@
     try {
       if (audio.url) URL.revokeObjectURL(audio.url);
       audio.url = URL.createObjectURL(file); audio.el = new Audio(audio.url); audio.name = file.name;
-      $('audioFileName').textContent = `已載入：${file.name}`; $('btnRemoveAudio').style.display = 'inline-flex'; $('trackBadge').textContent = file.name.slice(0, 12);
+      $('audioFileName').textContent = `正在分析節拍：${file.name}…`;
+      $('btnRemoveAudio').style.display = 'inline-flex';
       const ac = new (window.AudioContext || window.webkitAudioContext)();
       const buf = await ac.decodeAudioData(await file.arrayBuffer());
-      const data = buf.getChannelData(0), bins = 240, step = Math.floor(data.length / bins), peaks = [];
-      for (let i = 0; i < bins; i++) { let mx = 0; for (let j = 0; j < step; j++) { const v = Math.abs(data[i * step + j] || 0); if (v > mx) mx = v; } peaks.push(mx); }
-      audio.peaks = peaks; drawRulerAndWave(); toast('音樂已匯入');
+      audio.buffer = buf;
+      audio.duration = buf.duration || 0;
+      const data = buf.getChannelData(0), bins = 480, step = Math.max(1, Math.floor(data.length / bins)), peaks = [];
+      for (let i = 0; i < bins; i++) { let mx = 0; for (let j = 0; j < step; j += 2) { const v = Math.abs(data[i * step + j] || 0); if (v > mx) mx = v; } peaks.push(mx); }
+      audio.peaks = peaks;
+      $('btnAutoBeat').style.display = 'inline-flex';
+      const res = applyDetectedBeat(buf);
+      $('audioFileName').textContent = `${file.name}（${formatTime(audio.duration)} · ${res.bpm} BPM）`;
+      toast(`已自動對拍：${res.bpm} BPM（偏移 ${res.offset.toFixed(2)}s）`);
     } catch (err) { toast('音訊解碼失敗，請換用 MP3/WAV'); }
+  };
+  $('btnAutoBeat').onclick = () => {
+    if (!audio.buffer) return;
+    const res = applyDetectedBeat(audio.buffer);
+    toast(`已重新對拍：${res.bpm} BPM（偏移 ${res.offset.toFixed(2)}s）`);
   };
   $('btnRemoveAudio').onclick = () => {
     if (audio.el) { audio.el.pause(); audio.el = null; } if (audio.url) URL.revokeObjectURL(audio.url);
-    audio.peaks = []; audio.name = ''; audio.url = null;
-    $('audioFileName').textContent = '尚未匯入音樂（使用模擬八拍波形）'; $('btnRemoveAudio').style.display = 'none'; $('trackBadge').textContent = '＋ 新增音樂'; drawRulerAndWave();
+    audio.peaks = []; audio.name = ''; audio.url = null; audio.buffer = null; audio.duration = 0;
+    $('audioFileName').textContent = '尚未匯入音樂（使用模擬八拍波形）';
+    $('btnRemoveAudio').style.display = 'none';
+    $('btnAutoBeat').style.display = 'none';
+    updateTrackBadgeLabel();
+    updateTimecode(); drawRulerAndWave();
   };
-  $('bpmInput').onchange = e => { project.bpm = clamp(Number(e.target.value) || 120, 40, 240); saveProject(false); updateTimecode(); drawRulerAndWave(); };
-  $('beatOffsetInput').oninput = e => { project.beatOffset = Number(e.target.value); $('beatOffsetVal').textContent = project.beatOffset.toFixed(1); saveProject(false); updateTimecode(); drawRulerAndWave(); };
+  $('bpmInput').onchange = e => { project.bpm = clamp(Number(e.target.value) || 120, 40, 240); saveProject(false); updateTrackBadgeLabel(); updateTimecode(); drawRulerAndWave(); };
+  $('beatOffsetInput').oninput = e => { project.beatOffset = Number(e.target.value); $('beatOffsetVal').textContent = project.beatOffset.toFixed(2); saveProject(false); updateTimecode(); drawRulerAndWave(); };
   $('chkAudioMute').onchange = e => { audio.muted = e.target.checked; if (audio.el) audio.el.muted = audio.muted; };
   $('btnTapTempo').onclick = () => {
     const now = performance.now(); if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
@@ -2999,7 +3136,7 @@
     if (tapTimes.length >= 2) {
       let sum = 0; for (let i = 1; i < tapTimes.length; i++) sum += tapTimes[i] - tapTimes[i - 1];
       project.bpm = clamp(Math.round(60000 / (sum / (tapTimes.length - 1))), 40, 240);
-      $('bpmInput').value = project.bpm; saveProject(false); updateTimecode(); drawRulerAndWave();
+      $('bpmInput').value = project.bpm; saveProject(false); updateTrackBadgeLabel(); updateTimecode(); drawRulerAndWave();
     }
   };
   document.querySelectorAll('[data-snap-beats]').forEach(b => b.onclick = () => {
