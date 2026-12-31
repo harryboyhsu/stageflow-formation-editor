@@ -767,9 +767,13 @@
             <button class="pill-btn sm" id="btnBpmHalf" style="flex:1;" title="若偵測為兩倍速可點此減半">÷2 半速</button>
             <button class="pill-btn sm" id="btnBpmDouble" style="flex:1;" title="若偵測為半速可點此加倍">×2 倍速</button>
           </div>
+          <div id="bpmCandidates" style="display:none;flex-wrap:wrap;gap:4px;align-items:center;"></div>
           <div class="field">
-            <label for="beatOffsetInput">第一拍偏移 (<span id="beatOffsetVal">0.00</span> 秒)</label>
-            <input type="range" id="beatOffsetInput" min="0" max="5" step="0.05" value="0" />
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+              <label for="beatOffsetInput">第一拍偏移 (<span id="beatOffsetVal">0.00</span> 秒)</label>
+              <button class="pill-btn sm" id="btnSetBeat1Here" style="height:22px;padding:0 7px;font-size:10.5px;" title="將目前播放頭位置設為第 1 拍">設目前為第1拍</button>
+            </div>
+            <input type="range" id="beatOffsetInput" min="0" max="5" step="0.01" value="0" />
           </div>
           <div class="field">
             <label>依八拍快速設定目前隊型時長</label>
@@ -2179,78 +2183,187 @@
     renderTimeline();
   }
 
-  function detectTempoAndOffset(buf) {
-    const sr = buf.sampleRate, raw = buf.getChannelData(0);
-    const maxSamples = Math.min(raw.length, Math.floor(sr * 75));
-    const startSample = raw.length > sr * 90 ? Math.floor(raw.length * 0.12) : 0;
-    const hop = Math.max(1, Math.floor(sr * 0.01)); // 10ms hop
-    const frames = Math.floor(maxSamples / hop);
-    if (frames < 220) return { bpm: 120, offset: 0 };
+  // ── Upgraded Dual-Band Percussive BPM & First-Beat Detector ──
+  async function detectTempoAndOffset(buf) {
+    // Mix to mono & downsample to ~11025 Hz via OfflineAudioContext with Biquad filters
+    // Isolates kick drum (lowpass 150Hz) and snare/transient attacks (highpass 1200Hz)
+    const targetSr = 11025;
+    const analyzeSec = Math.min(buf.duration, 90);
+    const length = Math.floor(analyzeSec * targetSr);
+    if (length < targetSr * 3) return { bpm: 120, offset: 0, candidates: [120] };
 
-    // Simple low-pass filter to emphasize kick drum / bass pulse + full-band energy
-    const env = new Float32Array(frames);
-    let lp = 0;
-    const alpha = 0.08;
+    async function renderFiltered(filterType, freq, q = 0.9) {
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const off = new OfflineCtx(1, length, targetSr);
+      const src = off.createBufferSource();
+      src.buffer = buf;
+      const flt = off.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.value = freq;
+      flt.Q.value = q;
+      src.connect(flt);
+      flt.connect(off.destination);
+      src.start(0);
+      const rendered = await off.startRendering();
+      return rendered.getChannelData(0);
+    }
+
+    let lowData, highData;
+    try {
+      [lowData, highData] = await Promise.all([
+        renderFiltered('lowpass', 150, 0.8),
+        renderFiltered('bandpass', 1800, 1.0)
+      ]);
+    } catch (e) {
+      lowData = buf.getChannelData(0);
+      highData = lowData;
+    }
+
+    const effSr = lowData.length === length ? targetSr : buf.sampleRate;
+    const hop = Math.max(1, Math.round(effSr * 0.01)); // 10ms resolution
+    const hopSec = hop / effSr;
+    const frames = Math.floor(lowData.length / hop);
+    if (frames < 250) return { bpm: 120, offset: 0, candidates: [120] };
+
+    // Compute per-frame log-compressed RMS energy for kick (low) & snare (high)
+    const eLow = new Float32Array(frames);
+    const eHigh = new Float32Array(frames);
     for (let i = 0; i < frames; i++) {
-      let sum = 0;
-      const base = startSample + i * hop;
-      for (let j = 0; j < hop; j += 2) {
-        const v = raw[base + j] || 0;
-        lp += alpha * (v - lp);
-        const mix = lp * 1.4 + v * 0.5;
-        sum += mix * mix;
+      let sL = 0, sH = 0;
+      const base = i * hop;
+      for (let j = 0; j < hop; j++) {
+        const vl = lowData[base + j] || 0;
+        const vh = highData[base + j] || 0;
+        sL += vl * vl;
+        sH += vh * vh;
       }
-      env[i] = Math.sqrt(sum / Math.max(1, hop / 2));
+      eLow[i] = Math.log1p(12 * Math.sqrt(sL / hop));
+      eHigh[i] = Math.log1p(12 * Math.sqrt(sH / hop));
     }
 
-    // Half-wave rectified onset flux with local mean subtraction
+    // Half-wave rectified positive spectral flux (kick weighted 1.4x, snare 0.8x)
+    const rawFlux = new Float32Array(frames);
+    for (let i = 1; i < frames; i++) {
+      const dL = Math.max(0, eLow[i] - eLow[i - 1]);
+      const dH = Math.max(0, eHigh[i] - eHigh[i - 1]);
+      rawFlux[i] = dL * 1.4 + dH * 0.8;
+    }
+
+    // Adaptive local threshold (subtract moving mean over +-12 frames = +-120ms)
     const onset = new Float32Array(frames);
-    for (let i = 2; i < frames; i++) {
-      const diff = env[i] - env[i - 1];
-      onset[i] = diff > 0 ? diff : 0;
+    const win = 12;
+    let sumWin = 0;
+    for (let i = 0; i < Math.min(frames, win * 2 + 1); i++) sumWin += rawFlux[i];
+    for (let i = 0; i < frames; i++) {
+      const lo = Math.max(0, i - win), hi = Math.min(frames - 1, i + win);
+      let mean = 0;
+      for (let k = lo; k <= hi; k++) mean += rawFlux[k];
+      mean /= (hi - lo + 1);
+      const val = rawFlux[i] - mean * 1.15;
+      onset[i] = val > 0 ? val : 0;
     }
 
-    const hopSec = hop / sr;
-    const minLag = Math.max(1, Math.floor(60 / (195 * hopSec)));
-    const maxLag = Math.min(frames - 1, Math.ceil(60 / (68 * hopSec)));
-    let bestLag = Math.round(60 / (120 * hopSec)), bestScore = -1;
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let sc = 0;
-      const lim = frames - lag;
-      for (let i = 0; i < lim; i++) sc += onset[i] * onset[i + lag];
-      // Add harmonic reinforcement at 2x lag (2-beat pulse)
-      if (lag * 2 < frames) {
-        let sc2 = 0;
-        const lim2 = frames - lag * 2;
-        for (let i = 0; i < lim2; i++) sc2 += onset[i] * onset[i + lag * 2];
-        sc += sc2 * 0.35;
+    // Evaluate every integer BPM from 70 to 196 using comb-filter / beat-grid correlation
+    // Skip very quiet intros (first 3s if song > 30s) when scoring tempo stability
+    const startF = analyzeSec > 30 ? Math.floor(3 / hopSec) : 0;
+    const scores = [];
+    for (let bpm = 70; bpm <= 196; bpm++) {
+      const lagF = (60 / bpm) / hopSec;
+      const lag1 = Math.round(lagF);
+      const lag2 = Math.round(lagF * 2);
+      const lag4 = Math.round(lagF * 4);
+      let c1 = 0, c2 = 0, c4 = 0;
+      const lim1 = frames - lag1;
+      for (let i = startF; i < lim1; i++) c1 += onset[i] * onset[i + lag1];
+      c1 /= Math.max(1, lim1 - startF);
+      if (lag2 < frames - startF) {
+        const lim2 = frames - lag2;
+        for (let i = startF; i < lim2; i++) c2 += onset[i] * onset[i + lag2];
+        c2 /= Math.max(1, lim2 - startF);
       }
-      const cand = 60 / (lag * hopSec);
-      const weight = 1 - 0.16 * Math.pow((cand - 126) / 68, 2);
-      if (sc * weight > bestScore) { bestScore = sc * weight; bestLag = lag; }
+      if (lag4 < frames - startF) {
+        const lim4 = frames - lag4;
+        for (let i = startF; i < lim4; i++) c4 += onset[i] * onset[i + lag4];
+        c4 /= Math.max(1, lim4 - startF);
+      }
+      // Combined periodicity score (1-beat, 2-beat, 4-beat bar reinforcement)
+      const baseScore = c1 + 0.65 * c2 + 0.45 * c4;
+      scores.push({ bpm, score: baseScore });
     }
-    const bpm = clamp(Math.round(60 / (bestLag * hopSec)), 60, 200);
 
-    // Phase-align first beat on the first 25s
-    const offFrames = Math.min(frames, Math.floor(25 / hopSec));
-    const spb = 60 / bpm, steps = 48;
-    let bestOff = 0, bestPhase = -1;
-    for (let s = 0; s < steps; s++) {
-      const phase = (s / steps) * spb;
-      let sc = 0;
-      for (let t = phase; t < offFrames * hopSec; t += spb) {
-        const idx = Math.floor(t / hopSec);
-        if (idx >= 0 && idx < onset.length) sc += onset[idx];
+    // Pick top distinct tempo peaks (separated by at least 6 BPM)
+    scores.sort((a, b) => b.score - a.score);
+    const peaks = [];
+    for (const s of scores) {
+      if (peaks.every(p => Math.abs(p.bpm - s.bpm) >= 6)) {
+        peaks.push(s);
+        if (peaks.length >= 6) break;
       }
-      if (sc > bestPhase) { bestPhase = sc; bestOff = phase; }
     }
-    return { bpm, offset: clamp(Math.round(bestOff * 20) / 20, 0, 5) };
+
+    // Resolve octave ambiguity gently: if top peak is < 88 BPM and 2x peak has strong score (>75%), prefer 2x (common in J-pop/K-pop/anime)
+    let best = peaks[0] ? peaks[0].bpm : 120;
+    if (best < 88) {
+      const dbl = scores.find(s => Math.abs(s.bpm - best * 2) <= 2);
+      if (dbl && dbl.score >= peaks[0].score * 0.72) best = dbl.bpm;
+    }
+
+    // Build top-3 candidate list for one-click user switching
+    const candidates = [best];
+    for (const p of peaks) {
+      if (candidates.every(c => Math.abs(c - p.bpm) >= 4)) candidates.push(p.bpm);
+      if (candidates.length >= 3) break;
+    }
+
+    // Compute exact first-beat phase offset relative to t = 0 across the full analyzed clip!
+    const offset = detectBeatOffsetForBpm(onset, hopSec, best);
+    return { bpm: best, offset, candidates };
   }
 
-  function applyDetectedBeat(buf) {
-    const res = detectTempoAndOffset(buf);
+  function detectBeatOffsetForBpm(onset, hopSec, bpm) {
+    const spb = 60 / bpm;
+    const steps = 60; // ~5-15ms phase precision
+    let bestPhase = 0, bestScore = -1;
+    const maxSec = onset.length * hopSec;
+    for (let s = 0; s < steps; s++) {
+      const phase = (s / steps) * spb;
+      let sc = 0, cnt = 0;
+      for (let t = phase; t < maxSec; t += spb) {
+        const idx = Math.round(t / hopSec);
+        if (idx >= 0 && idx < onset.length) {
+          // Small +-1 frame tolerance window
+          const v = Math.max(onset[idx], onset[idx - 1] || 0, onset[idx + 1] || 0);
+          sc += v;
+          cnt++;
+        }
+      }
+      const avg = sc / Math.max(1, cnt);
+      if (avg > bestScore) { bestScore = avg; bestPhase = phase; }
+    }
+    return clamp(Math.round(bestPhase * 100) / 100, 0, 5);
+  }
+
+  function renderBpmCandidates(cands) {
+    const box = $('bpmCandidates');
+    if (!cands || cands.length <= 1) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    box.innerHTML = '<span style="font-size:10.5px;color:var(--text-muted);font-weight:600;">候選節拍：</span>' +
+      cands.map(b => `<button class="pill-btn sm ${project.bpm === b ? 'active' : ''}" data-cand-bpm="${b}" style="height:22px;padding:0 8px;font-size:11px;">${b} BPM</button>`).join('');
+    box.querySelectorAll('[data-cand-bpm]').forEach(btn => {
+      btn.onclick = () => {
+        project.bpm = Number(btn.dataset.candBpm);
+        $('bpmInput').value = project.bpm;
+        saveProject(false); updateTrackBadgeLabel(); renderTimeline(); renderBpmCandidates(cands);
+        toast(`已切換至 ${project.bpm} BPM`);
+      };
+    });
+  }
+
+  async function applyDetectedBeat(buf) {
+    const res = await detectTempoAndOffset(buf);
     project.bpm = res.bpm; project.beatOffset = res.offset;
     $('bpmInput').value = res.bpm; $('beatOffsetInput').value = res.offset; $('beatOffsetVal').textContent = res.offset.toFixed(2);
+    renderBpmCandidates(res.candidates);
     updateTrackBadgeLabel(); saveProject(false); renderTimeline();
     return res;
   }
@@ -2550,10 +2663,34 @@
   $('btnZoomOut').onclick = () => { ui.zoom = clamp(ui.zoom - 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; drawStage(); };
   $('zoomReadout').onclick = () => { ui.zoom = 1; $('zoomReadout').textContent = '100%'; drawStage(); };
 
-  // Timeline Zoom
-  $('btnTlZoomIn').onclick = () => { ui.tlZoom = clamp(ui.tlZoom * 1.4, 1, 8); renderTimeline(); };
-  $('btnTlZoomOut').onclick = () => { ui.tlZoom = clamp(ui.tlZoom / 1.4, 1, 8); renderTimeline(); };
+  // Timeline Zoom (Buttons + NLE-style Ctrl+Wheel anchored at mouse cursor)
+  function setTimelineZoomAnchored(newZoom, anchorClientX = null) {
+    const vp = $('tlViewport');
+    const oldW = $('tlContent').clientWidth || getTimelinePixelWidth();
+    const { total } = getTimelineSegments();
+    const vpRect = vp.getBoundingClientRect();
+    const mouseX = anchorClientX !== null ? clamp(anchorClientX - vpRect.left, 0, vpRect.width) : vpRect.width / 2;
+    const anchorTime = ((vp.scrollLeft + mouseX) / Math.max(1, oldW)) * total;
+
+    ui.tlZoom = clamp(newZoom, 1, 24);
+    renderTimeline();
+
+    const newW = $('tlContent').clientWidth || getTimelinePixelWidth();
+    vp.scrollLeft = Math.max(0, (anchorTime / total) * newW - mouseX);
+  }
+  $('btnTlZoomIn').onclick = () => setTimelineZoomAnchored(ui.tlZoom * 1.4);
+  $('btnTlZoomOut').onclick = () => setTimelineZoomAnchored(ui.tlZoom / 1.4);
   $('btnTlFit').onclick = () => { ui.tlZoom = 1; $('tlViewport').scrollLeft = 0; renderTimeline(); };
+  $('tlViewport').addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.22 : (1 / 1.22);
+      setTimelineZoomAnchored(ui.tlZoom * factor, e.clientX);
+    } else if (ui.tlZoom > 1 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      $('tlViewport').scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
 
   document.querySelectorAll('.segmented button').forEach(btn => {
     btn.onclick = () => {
@@ -2690,11 +2827,11 @@
       for (let i = 0; i < bins; i++) { let mx = 0; for (let j = 0; j < step; j += 2) { const v = Math.abs(data[i * step + j] || 0); if (v > mx) mx = v; } peaks.push(mx); }
       audio.peaks = peaks;
       $('btnAutoBeat').style.display = 'inline-flex';
-      const res = applyDetectedBeat(buf);
+      const res = await applyDetectedBeat(buf);
       // Persist full audio Blob to IndexedDB for this project!
       await saveAudioToDB(activeProjectId, { name: file.name, type: file.type, blob: file, duration: audio.duration, peaks });
       $('audioFileName').textContent = `${file.name}（${formatTime(audio.duration)} · ${res.bpm} BPM · 已保存）`;
-      toast(`已自動對拍 ${res.bpm} BPM 並保存音檔`);
+      toast(`已自動對拍 ${res.bpm} BPM（偏移 ${res.offset.toFixed(2)}s）並保存音檔`);
     } catch (err) { toast('音訊解碼失敗，請換用 MP3 / WAV / M4A'); }
     e.target.value = '';
   };
@@ -2707,14 +2844,25 @@
       }
     }
     if (!audio.buffer) return;
-    const res = applyDetectedBeat(audio.buffer);
+    const res = await applyDetectedBeat(audio.buffer);
     toast(`已重新識別節拍：${res.bpm} BPM（偏移 ${res.offset.toFixed(2)}s）`);
   };
   $('btnRemoveAudio').onclick = async () => {
     await deleteAudioFromDB(activeProjectId);
     clearAudioRuntime();
+    $('bpmCandidates').style.display = 'none';
     renderTimeline();
     toast('已移除此專案音檔');
+  };
+  $('btnSetBeat1Here').onclick = () => {
+    const spb = 60 / (project.bpm || 120);
+    const mod = round2(ui.currentTime % (spb * 8));
+    const offset = clamp(round2(mod <= 5 ? mod : (ui.currentTime % spb)), 0, 5);
+    project.beatOffset = offset;
+    $('beatOffsetInput').value = offset;
+    $('beatOffsetVal').textContent = offset.toFixed(2);
+    saveProject(false); updateTimecode(); drawRulerAndWave();
+    toast(`已將目前位置對齊為第 1 拍（偏移 ${offset.toFixed(2)}s）`);
   };
   $('bpmInput').onchange = e => { project.bpm = clamp(Number(e.target.value) || 120, 40, 240); saveProject(false); updateTrackBadgeLabel(); renderTimeline(); };
   $('btnBpmHalf').onclick = () => { project.bpm = clamp(Math.round((project.bpm || 120) / 2), 40, 240); $('bpmInput').value = project.bpm; saveProject(false); updateTrackBadgeLabel(); renderTimeline(); toast(`已調整為 ${project.bpm} BPM`); };
