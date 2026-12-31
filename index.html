@@ -228,18 +228,29 @@
     border: 1px solid var(--border); border-radius: 11px;
     background: var(--surface-2); padding: 9px;
     display: flex; flex-direction: column; gap: 7px;
+    width: 100%; max-width: 100%; overflow: hidden;
   }
-  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .field { display: flex; flex-direction: column; gap: 3px; }
-  .field label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .edit-box.inline-dancer-edit {
+    border-color: var(--primary-border);
+    background: #f5f9ff;
+    margin-top: -2px;
+    margin-bottom: 4px;
+  }
+  .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; width: 100%; }
+  .form-row > * { min-width: 0; }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field label { font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .field input, .field select, .field textarea {
-    height: 29px; padding: 0 8px; border: 1px solid var(--border-strong);
+    width: 100%; min-width: 0; max-width: 100%;
+    height: 29px; padding: 0 7px; border: 1px solid var(--border-strong);
     border-radius: 7px; background: var(--surface); font-size: 12px;
   }
-  .field input[type="color"] { width: 26px; height: 22px; padding: 1px; border-radius: 5px; cursor: pointer; }
+  .field input[type="range"] { width: 100%; padding: 0; height: 20px; border: none; background: transparent; accent-color: var(--primary); }
+  .field input[type="checkbox"] { width: auto; height: auto; }
+  .field input[type="color"] { width: 26px; height: 22px; padding: 1px; border-radius: 5px; cursor: pointer; flex-shrink: 0; }
   .field input:focus, .field select:focus { outline: none; border-color: var(--primary); }
   .color-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-  .color-chip { width: 19px; height: 19px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+  .color-chip { width: 19px; height: 19px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; flex-shrink: 0; }
   .color-chip.active { border-color: var(--text); transform: scale(1.1); }
 
   .chip-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 4px; overflow-x: auto; padding: 2px 0 4px; min-height: 30px; }
@@ -1912,64 +1923,7 @@
     const opts = '<option value="">不特別追蹤</option>' + project.dancers.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
     ['rehHighlight', 'dispHighlightSel'].forEach(id => { $(id).innerHTML = opts; $(id).value = ui.highlightDancerId || ''; });
 
-    const insp = $('dancerInspector');
-    if (ui.selectedDancers.size === 1) {
-      const id = [...ui.selectedDancers][0], d = project.dancers.find(x => x.id === id);
-      if (d) {
-        const st = getDancerState(f, d.id);
-        insp.innerHTML = `
-          <div class="edit-box" style="margin-bottom:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <strong style="font-size:12px;">編輯舞者</strong>
-              <button class="pill-btn danger sm" id="btnDelDancer" style="height:22px;padding:0 7px;font-size:10.5px;">移除</button>
-            </div>
-            <div class="form-row">
-              <div class="field"><label>名字</label><input id="edDName" value="${escapeAttr(d.name)}" /></div>
-              <div class="field"><label>標記字</label><input id="edDCode" maxlength="3" value="${escapeAttr(d.code)}" /></div>
-            </div>
-            <div class="form-row">
-              <div class="field"><label>組別</label><input id="edDGroup" value="${escapeAttr(d.group || '')}" /></div>
-              <div class="field"><label>形狀</label>
-                <select id="edDShape">
-                  <option value="circle" ${d.shape === 'circle' ? 'selected' : ''}>圓形</option>
-                  <option value="triangle" ${d.shape === 'triangle' ? 'selected' : ''}>三角形</option>
-                  <option value="square" ${d.shape === 'square' ? 'selected' : ''}>正方形</option>
-                  <option value="diamond" ${d.shape === 'diamond' ? 'selected' : ''}>菱形</option>
-                  <option value="hexagon" ${d.shape === 'hexagon' ? 'selected' : ''}>六角形</option>
-                  <option value="star" ${d.shape === 'star' ? 'selected' : ''}>星形</option>
-                </select>
-              </div>
-            </div>
-            <div class="color-row">
-              ${PALETTE.slice(0, 8).map(c => `<button class="color-chip ${d.color === c ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('')}
-              <input type="color" id="edDColorPick" value="${d.color || '#3b82f6'}" title="自訂顏色" />
-            </div>
-            <div class="form-row" style="align-items:center;">
-              <div class="field"><label>朝向 (${Math.round(st.rot || 0)}°)</label><input type="range" id="edDRot" min="-180" max="180" step="15" value="${st.rot || 0}" /></div>
-              <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;cursor:pointer;margin-top:12px;">
-                <input type="checkbox" id="edDOnStage" ${st.onStage ? 'checked' : ''} /> 在台上
-              </label>
-            </div>
-          </div>`;
-        $('edDName').oninput = e => { d.name = e.target.value; saveProject(false); renderDancerRows(); drawStage(); };
-        $('edDCode').oninput = e => { d.code = e.target.value; saveProject(false); renderDancerRows(); drawStage(); };
-        $('edDGroup').oninput = e => { d.group = e.target.value; saveProject(false); renderDancerRows(); };
-        $('edDShape').onchange = e => { d.shape = e.target.value; saveProject(true); renderDancers(); drawStage(); };
-        $('edDColorPick').oninput = e => { d.color = e.target.value; saveProject(false); renderDancerRows(); renderTimeline(); drawStage(); };
-        $('edDRot').oninput = e => { setDancerState(f, d.id, { rot: Number(e.target.value) }); saveProject(false); drawStage(); };
-        $('edDOnStage').onchange = e => { setDancerState(f, d.id, { onStage: e.target.checked }); saveProject(true); renderDancers(); drawStage(); };
-        insp.querySelectorAll('.color-chip').forEach(btn => btn.onclick = () => { d.color = btn.dataset.color; saveProject(true); renderDancers(); renderTimeline(); drawStage(); });
-        $('btnDelDancer').onclick = () => {
-          if (project.dancers.length <= 1) return toast('至少需保留一位舞者');
-          if (!confirm(`確定移除「${d.name}」嗎？`)) return;
-          project.dancers = project.dancers.filter(x => x.id !== d.id);
-          project.formations.forEach(fm => { delete fm.positions[d.id]; if (fm.curves) delete fm.curves[d.id]; });
-          ui.selectedDancers.clear(); if (ui.highlightDancerId === d.id) ui.highlightDancerId = '';
-          saveProject(true); renderAll();
-        };
-      }
-    } else insp.innerHTML = '';
-
+    $('dancerInspector').innerHTML = '';
     renderDancerRows();
     updateSelectionUI();
   }
@@ -1991,8 +1945,9 @@
     const wrap = $('dancerList'); wrap.innerHTML = '';
     list.forEach(d => {
       const st = getDancerState(f, d.id), isHL = ui.highlightDancerId === d.id;
+      const isSelected = ui.selectedDancers.has(d.id);
       const card = document.createElement('div');
-      card.className = 'dancer-card' + (ui.selectedDancers.has(d.id) ? ' selected' : '') + (!st.onStage ? ' offstage' : '');
+      card.className = 'dancer-card' + (isSelected ? ' selected' : '') + (!st.onStage ? ' offstage' : '');
       card.innerHTML = `
         <div class="dancer-swatch ${d.shape || 'circle'}" style="background:${d.color};color:${isLightColor(d.color) ? '#0f172a' : '#fff'}">${escapeHtml((d.code || d.name || '').slice(0, 2))}</div>
         <div class="dancer-info">
@@ -2014,10 +1969,83 @@
           return;
         }
         if (e.shiftKey) ui.selectedDancers.has(d.id) ? ui.selectedDancers.delete(d.id) : ui.selectedDancers.add(d.id);
+        else if (ui.selectedDancers.size === 1 && ui.selectedDancers.has(d.id)) ui.selectedDancers.clear();
         else { ui.selectedDancers = new Set([d.id]); ui.selectedPropId = null; }
         renderDancers(); drawStage();
       });
       wrap.appendChild(card);
+
+      // Render inline edit box directly beneath the selected dancer card
+      if (ui.selectedDancers.size === 1 && isSelected) {
+        const editBox = document.createElement('div');
+        editBox.className = 'edit-box inline-dancer-edit';
+        editBox.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong style="font-size:12px;">編輯舞者</strong>
+            <div style="display:flex;gap:4px;">
+              <button class="pill-btn sm" data-ed="close" style="height:22px;padding:0 7px;font-size:10.5px;">收合</button>
+              <button class="pill-btn danger sm" data-ed="del" style="height:22px;padding:0 7px;font-size:10.5px;">移除</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>名字</label><input data-ed="name" value="${escapeAttr(d.name)}" /></div>
+            <div class="field"><label>標記字</label><input data-ed="code" maxlength="3" value="${escapeAttr(d.code)}" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>組別</label><input data-ed="group" value="${escapeAttr(d.group || '')}" /></div>
+            <div class="field"><label>形狀</label>
+              <select data-ed="shape">
+                <option value="circle" ${d.shape === 'circle' ? 'selected' : ''}>圓形</option>
+                <option value="triangle" ${d.shape === 'triangle' ? 'selected' : ''}>三角形</option>
+                <option value="square" ${d.shape === 'square' ? 'selected' : ''}>正方形</option>
+                <option value="diamond" ${d.shape === 'diamond' ? 'selected' : ''}>菱形</option>
+                <option value="hexagon" ${d.shape === 'hexagon' ? 'selected' : ''}>六角形</option>
+                <option value="star" ${d.shape === 'star' ? 'selected' : ''}>星形</option>
+              </select>
+            </div>
+          </div>
+          <div class="color-row">
+            ${PALETTE.slice(0, 8).map(c => `<button class="color-chip ${d.color === c ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`).join('')}
+            <input type="color" data-ed="colorPick" value="${d.color || '#3b82f6'}" title="自訂顏色" style="width:26px;height:22px;padding:1px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);cursor:pointer;" />
+          </div>
+          <div class="form-row" style="align-items:center;">
+            <div class="field"><label>朝向 (<span data-ed="rotLbl">${Math.round(st.rot || 0)}</span>°)</label><input type="range" data-ed="rot" min="-180" max="180" step="15" value="${st.rot || 0}" /></div>
+            <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;cursor:pointer;margin-top:12px;">
+              <input type="checkbox" data-ed="onStage" ${st.onStage ? 'checked' : ''} /> 在台上
+            </label>
+          </div>`;
+
+        const nameEl = card.querySelector('.dancer-name');
+        const swatchEl = card.querySelector('.dancer-swatch');
+        const metaEl = card.querySelector('.dancer-meta');
+        const syncCardPreview = () => {
+          nameEl.textContent = d.name;
+          swatchEl.textContent = (d.code || d.name || '').slice(0, 2);
+          swatchEl.style.background = d.color;
+          swatchEl.style.color = isLightColor(d.color) ? '#0f172a' : '#fff';
+          metaEl.innerHTML = `${d.group ? `<span class="mini-tag">${escapeHtml(d.group)}</span>` : ''}${!getDancerState(f, d.id).onStage ? '<span class="mini-tag off">台下</span>' : ''}`;
+        };
+
+        editBox.querySelector('[data-ed="name"]').oninput = e => { d.name = e.target.value; saveProject(false); syncCardPreview(); drawStage(); };
+        editBox.querySelector('[data-ed="code"]').oninput = e => { d.code = e.target.value; saveProject(false); syncCardPreview(); drawStage(); };
+        editBox.querySelector('[data-ed="group"]').oninput = e => { d.group = e.target.value; saveProject(false); syncCardPreview(); };
+        editBox.querySelector('[data-ed="shape"]').onchange = e => { d.shape = e.target.value; saveProject(true); renderDancers(); drawStage(); };
+        editBox.querySelector('[data-ed="colorPick"]').oninput = e => { d.color = e.target.value; saveProject(false); syncCardPreview(); renderTimeline(); drawStage(); };
+        editBox.querySelector('[data-ed="rot"]').oninput = e => { const v = Number(e.target.value); setDancerState(f, d.id, { rot: v }); editBox.querySelector('[data-ed="rotLbl"]').textContent = Math.round(v); saveProject(false); drawStage(); };
+        editBox.querySelector('[data-ed="onStage"]').onchange = e => { setDancerState(f, d.id, { onStage: e.target.checked }); saveProject(true); renderDancers(); drawStage(); };
+        editBox.querySelectorAll('.color-chip').forEach(btn => btn.onclick = () => { d.color = btn.dataset.color; saveProject(true); renderDancers(); renderTimeline(); drawStage(); });
+        editBox.querySelector('[data-ed="close"]').onclick = () => { ui.selectedDancers.clear(); renderDancers(); drawStage(); };
+        editBox.querySelector('[data-ed="del"]').onclick = () => {
+          if (project.dancers.length <= 1) return toast('至少需保留一位舞者');
+          if (!confirm(`確定移除「${d.name}」嗎？`)) return;
+          project.dancers = project.dancers.filter(x => x.id !== d.id);
+          project.formations.forEach(fm => { delete fm.positions[d.id]; if (fm.curves) delete fm.curves[d.id]; });
+          ui.selectedDancers.clear(); if (ui.highlightDancerId === d.id) ui.highlightDancerId = '';
+          saveProject(true); renderAll();
+        };
+
+        wrap.appendChild(editBox);
+      }
     });
   }
 
