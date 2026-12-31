@@ -130,6 +130,76 @@
   .check-box.checked { background: var(--primary); border-color: var(--primary); color: #fff; }
   .dropdown-sep { height: 1px; background: var(--border); margin: 5px 4px; }
 
+  /* Rich Display Popover (matches reference screenshot) */
+  .display-popover {
+    width: 344px;
+    max-width: 92vw;
+    padding: 10px 10px 12px;
+    border-radius: 18px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-height: 82vh;
+    overflow-y: auto;
+  }
+  .disp-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 8px;
+    border-radius: 12px;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.14s;
+    user-select: none;
+  }
+  .disp-row:hover { background: var(--surface-hover); }
+  .disp-ico {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center; flex-shrink: 0;
+    background: #f1f5f9; color: #64748b;
+    transition: background 0.16s, color 0.16s;
+  }
+  .disp-row.on .disp-ico { background: #eff6ff; color: #2563eb; }
+  .disp-text { flex: 1; min-width: 0; }
+  .disp-title {
+    font-size: 13.5px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 6px; line-height: 1.25;
+  }
+  .disp-title kbd {
+    font-size: 10.5px; font-weight: 600; color: var(--text-muted);
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 5px; padding: 0 5px; line-height: 16px;
+  }
+  .disp-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; line-height: 1.3; }
+  .ios-switch {
+    width: 42px; height: 24px; border-radius: 99px;
+    background: #cbd5e1; position: relative; flex-shrink: 0;
+    transition: background 0.18s ease;
+  }
+  .ios-switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+    transition: transform 0.18s ease;
+  }
+  .disp-row.on .ios-switch { background: #2563eb; }
+  .disp-row.on .ios-switch::after { transform: translateX(18px); }
+  .ghost-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+    margin: 2px 8px 6px 55px; padding: 3px;
+    background: #eef2f7; border-radius: 10px;
+  }
+  .ghost-seg button {
+    height: 28px; font-size: 11.5px; font-weight: 600; color: var(--text-muted);
+    border-radius: 8px; border: 1.5px solid transparent; padding: 0 4px;
+  }
+  .ghost-seg button.active {
+    background: #dbeafe; color: #1d4ed8; border-color: #60a5fa;
+  }
+  .disp-block-sep { height: 1px; background: var(--border); margin: 6px 8px; }
+
   /* ── Main Workspace (Left Dancers | Center Stage | Right Drawer | Right Tool Rail) ── */
   .workspace { flex: 1; display: flex; min-height: 0; overflow: hidden; position: relative; }
 
@@ -556,20 +626,63 @@
       </div>
       <div class="dropdown-wrap">
         <button class="pill-btn sm" id="btnDisplayMenu">顯示 ▾</button>
-        <div class="dropdown-menu" id="displayMenu">
-          <button class="dropdown-item" data-toggle="showGrid"><span class="dropdown-check"><span class="check-box" id="chk-showGrid">✓</span>格線</span><span class="shortcut">G</span></button>
-          <button class="dropdown-item" data-toggle="snapGrid"><span class="dropdown-check"><span class="check-box" id="chk-snapGrid">✓</span>吸附格線</span><span class="shortcut">S</span></button>
-          <button class="dropdown-item" data-toggle="showNames"><span class="dropdown-check"><span class="check-box" id="chk-showNames">✓</span>舞者名字/簡碼</span></button>
-          <button class="dropdown-item" data-toggle="showFacing"><span class="dropdown-check"><span class="check-box" id="chk-showFacing">✓</span>朝向光束</span></button>
-          <button class="dropdown-item" data-toggle="showGhosts"><span class="dropdown-check"><span class="check-box" id="chk-showGhosts">✓</span>鬼影標記</span></button>
-          <button class="dropdown-item" data-toggle="showPaths"><span class="dropdown-check"><span class="check-box" id="chk-showPaths">✓</span>移動路徑</span></button>
-          <button class="dropdown-item" data-toggle="showZones"><span class="dropdown-check"><span class="check-box" id="chk-showZones">✓</span>舞台分區</span></button>
-          <button class="dropdown-item" data-toggle="showWings"><span class="dropdown-check"><span class="check-box" id="chk-showWings">✓</span>兩側待機區</span></button>
-          <button class="dropdown-item" data-toggle="showLed"><span class="dropdown-check"><span class="check-box" id="chk-showLed">✓</span>LED 螢幕牆 (3D)</span></button>
-          <div class="dropdown-sep"></div>
-          <div style="padding:4px 10px;">
-            <div style="font-size:11px;color:var(--text-muted);font-weight:600;margin-bottom:4px;">突出顯示我</div>
-            <select id="dispHighlightSel" style="width:100%;height:28px;border:1px solid var(--border);border-radius:7px;padding:0 6px;font-size:12px;">
+        <div class="dropdown-menu display-popover" id="displayMenu">
+          <div class="disp-row" data-toggle="showGrid">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
+            <div class="disp-text"><div class="disp-title">格線 <kbd>G</kbd></div><div class="disp-desc">每格 50 公分</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="snapGrid">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v7a6 6 0 0 0 12 0V3"/><line x1="4" y1="7" x2="8" y2="7"/><line x1="16" y1="7" x2="20" y2="7"/></svg></span>
+            <div class="disp-text"><div class="disp-title">對齊格線 <kbd>S</kbd></div><div class="disp-desc">讓舞者貼齊格線</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row on" style="cursor:default;pointer-events:none;padding-bottom:4px;">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-2 2.5 2 2.5-2 2.5 2 2.5-2 3 2V10a8 8 0 0 0-8-8z"/></svg></span>
+            <div class="disp-text"><div class="disp-title">虛影</div><div class="disp-desc">半透明顯示上一個 / 下一個隊形</div></div>
+          </div>
+          <div class="ghost-seg" id="ghostSeg">
+            <button data-ghost="off">隱藏</button>
+            <button data-ghost="moving">走位時顯示</button>
+            <button data-ghost="always">始終顯示</button>
+          </div>
+          <div class="disp-row" data-toggle="showPaths">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M6 15.8C6 9 18 15 18 8.2"/></svg></span>
+            <div class="disp-text"><div class="disp-title">移動軌跡</div><div class="disp-desc">每位舞者在兩個隊形之間的路徑</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="showRuler">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7 8.7 21.3c-.4.4-1 .4-1.4 0l-4.6-4.6c-.4-.4-.4-1 0-1.4L15.3 2.7c.4-.4 1-.4 1.4 0l4.6 4.6c.4.4.4 1 0 1.4z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg></span>
+            <div class="disp-text"><div class="disp-title">標尺</div><div class="disp-desc">舞台邊緣的公尺刻度</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="showNames">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></span>
+            <div class="disp-text"><div class="disp-title">舞者名字</div><div class="disp-desc">在舞台標記上顯示舞者名字</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="showFacing">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/></svg></span>
+            <div class="disp-text"><div class="disp-title">朝向光束</div><div class="disp-desc">顯示每位舞者面向的方向</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="showWings">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg></span>
+            <div class="disp-text"><div class="disp-title">兩側待機區</div><div class="disp-desc">顯示舞台左右側台待機範圍</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-row" data-toggle="showLed">
+            <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+            <div class="disp-text"><div class="disp-title">LED 螢幕牆 (3D)</div><div class="disp-desc">在 3D / 觀眾視角顯示後方螢幕</div></div>
+            <span class="ios-switch"></span>
+          </div>
+          <div class="disp-block-sep"></div>
+          <div class="disp-row on" style="cursor:default;flex-direction:column;align-items:stretch;gap:7px;">
+            <div style="display:flex;align-items:center;gap:11px;">
+              <span class="disp-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg></span>
+              <div class="disp-text"><div class="disp-title">突出顯示我</div><div class="disp-desc">突出顯示我的舞者：在整個舞台上始終清晰可見</div></div>
+            </div>
+            <select id="dispHighlightSel" style="margin-left:47px;height:30px;border:1px solid var(--border-strong);border-radius:8px;padding:0 8px;font-size:12px;background:var(--surface);">
               <option value="">不特別追蹤</option>
             </select>
           </div>
@@ -1255,6 +1368,8 @@
   if (!Array.isArray(project.versions)) project.versions = [];
   let history = { stack: [clone(project)], index: 0 };
 
+  const VIEW_STATE_KEY = 'stageflow_view_state_v1';
+
   let ui = {
     view: '2d', zoom: 1, activeFormIdx: 0,
     selectedDancers: new Set(), hoveredDancerId: null, selectedPropId: null,
@@ -1262,12 +1377,69 @@
     dancerSearch: '', dancerFilter: 'all', dancerSort: 'custom',
     presetSearch: '', presetCat: 'all', presetPreview: null,
     showGrid: true, snapGrid: true, showNames: true, showFacing: true,
-    showGhosts: true, showPaths: true, showZones: false, showWings: false,
+    ghostMode: 'moving', showPaths: true, showRuler: false, showZones: false, showWings: false,
     showLed: true, flipStage: false,
     playing: false, loopMode: 'all', speed: 1, currentTime: 0, rehearsal: false,
-    tlZoom: 1, // 1 = fit viewport; >1 = zoomed in horizontally
+    tlZoom: 1, tlScrollLeft: 0,
     cam: { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: 'iso' }
   };
+
+  let viewSaveTimer = null;
+  function loadViewStateMap() {
+    try { return JSON.parse(localStorage.getItem(VIEW_STATE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveViewState(immediate = false) {
+    const doSave = () => {
+      try {
+        const map = loadViewStateMap();
+        map[activeProjectId] = {
+          view: ui.view, zoom: ui.zoom, activeFormIdx: ui.activeFormIdx,
+          highlightDancerId: ui.highlightDancerId, leftOpen: ui.leftOpen, openDrawer: ui.openDrawer,
+          showGrid: ui.showGrid, snapGrid: ui.snapGrid, showNames: ui.showNames, showFacing: ui.showFacing,
+          ghostMode: ui.ghostMode, showPaths: ui.showPaths, showRuler: ui.showRuler,
+          showZones: ui.showZones, showWings: ui.showWings, showLed: ui.showLed, flipStage: ui.flipStage,
+          tlZoom: ui.tlZoom, tlScrollLeft: $('tlViewport') ? $('tlViewport').scrollLeft : (ui.tlScrollLeft || 0),
+          cam: ui.cam
+        };
+        localStorage.setItem(VIEW_STATE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    };
+    clearTimeout(viewSaveTimer);
+    if (immediate) doSave();
+    else viewSaveTimer = setTimeout(doSave, 120);
+  }
+  function applyViewStateForProject(projId) {
+    const map = loadViewStateMap();
+    const s = map[projId];
+    if (!s) return;
+    if (['2d', '3d', 'audience'].includes(s.view)) ui.view = s.view;
+    if (typeof s.zoom === 'number') ui.zoom = clamp(s.zoom, 0.5, 2.2);
+    if (typeof s.activeFormIdx === 'number') ui.activeFormIdx = clamp(s.activeFormIdx, 0, Math.max(0, project.formations.length - 1));
+    if (typeof s.highlightDancerId === 'string') ui.highlightDancerId = s.highlightDancerId;
+    if (typeof s.leftOpen === 'boolean') ui.leftOpen = s.leftOpen;
+    if (s.openDrawer === null || ['presets', 'props', 'music'].includes(s.openDrawer)) ui.openDrawer = s.openDrawer;
+    ['showGrid', 'snapGrid', 'showNames', 'showFacing', 'showPaths', 'showRuler', 'showZones', 'showWings', 'showLed', 'flipStage'].forEach(k => {
+      if (typeof s[k] === 'boolean') ui[k] = s[k];
+    });
+    if (['off', 'moving', 'always'].includes(s.ghostMode)) ui.ghostMode = s.ghostMode;
+    if (typeof s.tlZoom === 'number') ui.tlZoom = clamp(s.tlZoom, 1, 24);
+    if (typeof s.tlScrollLeft === 'number') ui.tlScrollLeft = Math.max(0, s.tlScrollLeft);
+    if (s.cam && typeof s.cam.yaw === 'number') ui.cam = { ...ui.cam, ...s.cam };
+    syncChromeFromUI();
+  }
+  function syncChromeFromUI() {
+    $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%';
+    $('leftPanel').classList.toggle('collapsed', !ui.leftOpen);
+    $('rightDrawer').classList.toggle('open', !!ui.openDrawer);
+    document.querySelectorAll('.rail-item[data-drawer]').forEach(b => b.classList.toggle('active', b.dataset.drawer === ui.openDrawer));
+    ['presets', 'props', 'music'].forEach(k => { $('drawer-' + k).style.display = k === ui.openDrawer ? 'flex' : 'none'; });
+    const titles = { presets: '隊形範本', props: '舞台道具', music: '音樂與自動對拍' };
+    if (ui.openDrawer) $('drawerTitle').textContent = titles[ui.openDrawer];
+    document.querySelectorAll('.segmented button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
+    $('cameraPresets').style.display = ui.view === '2d' ? 'none' : 'flex';
+    document.querySelectorAll('#cameraPresets button').forEach(b => b.classList.toggle('active', b.dataset.cam === ui.cam.preset));
+    $('hudModeHint').textContent = ui.view === 'audience' ? '觀眾前排視角 · 拖曳微調角度' : (ui.view === '3d' ? '3D 立體檢視 · 拖曳旋轉舞台' : '拖曳舞者調整位置 · 拖曳虛線中點可彎曲路徑');
+  }
 
   let audio = { el: null, buffer: null, duration: 0, peaks: [], name: '', muted: false, url: null };
   let drag = null, stageRect = { x: 0, y: 0, w: 100, h: 100, scale: 50 }, tapTimes = [];
@@ -1520,11 +1692,35 @@
       [[-sw * 0.34, -sd * 0.36, '後左'], [0, -sd * 0.36, '後中'], [sw * 0.34, -sd * 0.36, '後右'], [0, 0.04, '中心'], [-sw * 0.34, sd * 0.38, '前左'], [0, sd * 0.38, '前中'], [sw * 0.34, sd * 0.38, '前右']].forEach(([wx, wy, t]) => { const p = worldToScreen(wx, wy); sCtx.fillText(t, p.x, p.y); });
     }
 
+    if (ui.showRuler) {
+      sCtx.save();
+      sCtx.fillStyle = theme.text;
+      sCtx.font = '600 10px ui-monospace, monospace';
+      sCtx.textAlign = 'center';
+      const maxX = Math.floor(sw / 2);
+      for (let gx = -maxX; gx <= maxX; gx++) {
+        const p = worldToScreen(gx, 0);
+        if (p.x < x + 10 || p.x > x + w - 10) continue;
+        sCtx.fillText(`${Math.abs(gx)}m`, p.x, y + h - 6);
+        sCtx.fillText(`${Math.abs(gx)}m`, p.x, y + 12);
+      }
+      sCtx.textAlign = 'left';
+      const maxY = Math.floor(sd / 2);
+      for (let gy = -maxY; gy <= maxY; gy++) {
+        if (gy === 0) continue;
+        const p = worldToScreen(0, gy);
+        if (p.y < y + 14 || p.y > y + h - 14) continue;
+        sCtx.fillText(`${Math.abs(gy)}m`, x + 5, p.y + 3);
+      }
+      sCtx.restore();
+    }
+
     sCtx.strokeStyle = theme.border; sCtx.lineWidth = 1.5; sCtx.beginPath(); sCtx.roundRect(x, y, w, h, 8); sCtx.stroke();
 
     project.props.forEach(pr => drawProp2D(pr, live.props[pr.id] || pr));
 
-    if (!ui.playing && prevForm && (ui.showPaths || ui.showGhosts)) {
+    const showGhostNow = ui.ghostMode === 'always' || (ui.ghostMode === 'moving' && (ui.playing || drag?.type === 'dancer' || ui.selectedDancers.size > 0 || prevForm));
+    if (prevForm && (ui.showPaths || showGhostNow)) {
       project.dancers.forEach(d => {
         const p0 = getDancerState(prevForm, d.id), p1 = getDancerState(currForm, d.id);
         if (!p0.onStage && !p1.onStage) return;
@@ -1532,7 +1728,7 @@
         const s0 = worldToScreen(p0.x, p0.y), s1 = worldToScreen(p1.x, p1.y);
         const sCp = worldToScreen(...Object.values(getCurveCp(p0, p1, currForm.curves?.[d.id])));
         const isHL = ui.highlightDancerId === d.id || ui.selectedDancers.has(d.id);
-        if (ui.showPaths) {
+        if (!ui.playing && ui.showPaths) {
           sCtx.save();
           sCtx.strokeStyle = isHL ? d.color : hexAlpha(d.color, 0.56); sCtx.lineWidth = isHL ? 2.5 : 1.7; sCtx.setLineDash([6, 4]);
           sCtx.beginPath(); sCtx.moveTo(s0.x, s0.y); sCtx.quadraticCurveTo(sCp.x, sCp.y, s1.x, s1.y); sCtx.stroke(); sCtx.setLineDash([]);
@@ -1541,7 +1737,8 @@
           sCtx.beginPath(); sCtx.arc(mid.x, mid.y, isHL ? 5 : 3.5, 0, Math.PI * 2); sCtx.fill(); sCtx.stroke();
           sCtx.restore();
         }
-        if (ui.showGhosts) { sCtx.save(); sCtx.globalAlpha = 0.25; drawDancerShape2D(s0.x, s0.y, d, 13 * clamp(scale / 58, 0.75, 1.25), 0, true); sCtx.restore(); }
+        const ghostVisible = ui.ghostMode === 'always' || (ui.ghostMode === 'moving' && (ui.playing || isHL));
+        if (ghostVisible) { sCtx.save(); sCtx.globalAlpha = 0.25; drawDancerShape2D(s0.x, s0.y, d, 13 * clamp(scale / 58, 0.75, 1.25), 0, true); sCtx.restore(); }
       });
     }
 
@@ -1631,11 +1828,12 @@
 
     if (!isGhost && ui.showNames) {
       sCtx.fillStyle = isLightColor(d.color) ? '#0f172a' : '#ffffff';
-      const label = (d.code || d.name || '').slice(0, 3);
-      const ratio = (sh === 'triangle' || sh === 'star') ? 0.42 : (label.length >= 3 ? 0.48 : 0.56);
-      sCtx.font = `800 ${Math.max(8, Math.round(r * ratio))}px sans-serif`;
+      const label = (d.name || '').trim();
+      const len = [...label].length;
+      const baseRatio = (sh === 'triangle' || sh === 'star') ? 0.4 : (len <= 1 ? 0.62 : len === 2 ? 0.52 : len === 3 ? 0.42 : 0.34);
+      sCtx.font = `800 ${Math.max(8, Math.round(r * baseRatio))}px sans-serif`;
       sCtx.textAlign = 'center'; sCtx.textBaseline = 'middle';
-      sCtx.fillText(label, cx, cy + (sh === 'triangle' ? r * 0.34 : 0.5));
+      sCtx.fillText(label.slice(0, 4), cx, cy + (sh === 'triangle' ? r * 0.34 : 0.5));
     }
     sCtx.restore();
   }
@@ -1736,10 +1934,11 @@
         sCtx.beginPath(); sCtx.roundRect(foot.x - rad * 0.78, shoulder.y, rad * 1.56, Math.max(12, foot.y - shoulder.y), [rad * 0.6, rad * 0.6, 5, 5]); sCtx.fill(); sCtx.stroke();
         sCtx.fillStyle = lightenHex(d.color, 36); sCtx.beginPath(); sCtx.arc(head.x, head.y, rad * 0.56, 0, Math.PI * 2); sCtx.fill(); sCtx.stroke();
         if (ui.showNames && lbl) {
-          sCtx.fillStyle = isHL ? '#fbbf24' : 'rgba(15,23,42,0.86)'; const bw = Math.max(28, rad * 1.65);
+          const text = (d.name || '').slice(0, 4);
+          sCtx.fillStyle = isHL ? '#fbbf24' : 'rgba(15,23,42,0.86)'; const bw = Math.max(30, rad * (0.9 + text.length * 0.32));
           sCtx.beginPath(); sCtx.roundRect(lbl.x - bw / 2, lbl.y - 8, bw, 16, 5); sCtx.fill();
           sCtx.fillStyle = isHL ? '#0f172a' : '#fff'; sCtx.font = '800 9.5px sans-serif'; sCtx.textAlign = 'center'; sCtx.textBaseline = 'middle';
-          sCtx.fillText((d.code || d.name || '').slice(0, 3), lbl.x, lbl.y + 0.5);
+          sCtx.fillText(text, lbl.x, lbl.y + 0.5);
         }
         sCtx.restore();
       }
@@ -1949,7 +2148,7 @@
       const card = document.createElement('div');
       card.className = 'dancer-card' + (isSelected ? ' selected' : '') + (!st.onStage ? ' offstage' : '');
       card.innerHTML = `
-        <div class="dancer-swatch ${d.shape || 'circle'}" style="background:${d.color};color:${isLightColor(d.color) ? '#0f172a' : '#fff'}">${escapeHtml((d.code || d.name || '').slice(0, 2))}</div>
+        <div class="dancer-swatch ${d.shape || 'circle'}" style="background:${d.color};color:${isLightColor(d.color) ? '#0f172a' : '#fff'}">${escapeHtml((d.name || '').slice(0, 2))}</div>
         <div class="dancer-info">
           <div class="dancer-name">${escapeHtml(d.name)}</div>
           <div class="dancer-meta">${d.group ? `<span class="mini-tag">${escapeHtml(d.group)}</span>` : ''}${!st.onStage ? '<span class="mini-tag off">台下</span>' : ''}</div>
@@ -1964,7 +2163,7 @@
         const ab = e.target.closest('button[data-act]');
         if (ab) {
           e.stopPropagation();
-          if (ab.dataset.act === 'hl') { ui.highlightDancerId = isHL ? '' : d.id; renderDancers(); drawStage(); toast(ui.highlightDancerId ? `已追蹤：${d.name}` : '已關閉追蹤'); }
+          if (ab.dataset.act === 'hl') { ui.highlightDancerId = isHL ? '' : d.id; saveViewState(); renderDancers(); drawStage(); toast(ui.highlightDancerId ? `已追蹤：${d.name}` : '已關閉追蹤'); }
           else { setDancerState(f, d.id, { onStage: !st.onStage }); saveProject(true); renderDancers(); drawStage(); }
           return;
         }
@@ -1987,10 +2186,7 @@
               <button class="pill-btn danger sm" data-ed="del" style="height:22px;padding:0 7px;font-size:10.5px;">移除</button>
             </div>
           </div>
-          <div class="form-row">
-            <div class="field"><label>名字</label><input data-ed="name" value="${escapeAttr(d.name)}" /></div>
-            <div class="field"><label>標記字</label><input data-ed="code" maxlength="3" value="${escapeAttr(d.code)}" /></div>
-          </div>
+          <div class="field"><label>名字（同步顯示於舞台標記）</label><input data-ed="name" value="${escapeAttr(d.name)}" /></div>
           <div class="form-row">
             <div class="field"><label>組別</label><input data-ed="group" value="${escapeAttr(d.group || '')}" /></div>
             <div class="field"><label>形狀</label>
@@ -2020,14 +2216,13 @@
         const metaEl = card.querySelector('.dancer-meta');
         const syncCardPreview = () => {
           nameEl.textContent = d.name;
-          swatchEl.textContent = (d.code || d.name || '').slice(0, 2);
+          swatchEl.textContent = (d.name || '').slice(0, 2);
           swatchEl.style.background = d.color;
           swatchEl.style.color = isLightColor(d.color) ? '#0f172a' : '#fff';
           metaEl.innerHTML = `${d.group ? `<span class="mini-tag">${escapeHtml(d.group)}</span>` : ''}${!getDancerState(f, d.id).onStage ? '<span class="mini-tag off">台下</span>' : ''}`;
         };
 
-        editBox.querySelector('[data-ed="name"]').oninput = e => { d.name = e.target.value; saveProject(false); syncCardPreview(); drawStage(); };
-        editBox.querySelector('[data-ed="code"]').oninput = e => { d.code = e.target.value; saveProject(false); syncCardPreview(); drawStage(); };
+        editBox.querySelector('[data-ed="name"]').oninput = e => { d.name = e.target.value; d.code = e.target.value; saveProject(false); syncCardPreview(); drawStage(); };
         editBox.querySelector('[data-ed="group"]').oninput = e => { d.group = e.target.value; saveProject(false); syncCardPreview(); };
         editBox.querySelector('[data-ed="shape"]').onchange = e => { d.shape = e.target.value; saveProject(true); renderDancers(); drawStage(); };
         editBox.querySelector('[data-ed="colorPick"]').oninput = e => { d.color = e.target.value; saveProject(false); syncCardPreview(); renderTimeline(); drawStage(); };
@@ -2133,8 +2328,11 @@
   }
 
   function updateDisplayChecks() {
-    ['showGrid', 'snapGrid', 'showNames', 'showFacing', 'showGhosts', 'showPaths', 'showZones', 'showWings', 'showLed'].forEach(k => {
-      const el = $('chk-' + k); if (el) el.classList.toggle('checked', !!ui[k]);
+    document.querySelectorAll('#displayMenu .disp-row[data-toggle]').forEach(row => {
+      row.classList.toggle('on', !!ui[row.dataset.toggle]);
+    });
+    document.querySelectorAll('#ghostSeg button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.ghost === ui.ghostMode);
     });
     $('topOrientLabel').textContent = ui.flipStage ? '舞台前方' : '舞台後方';
     $('bottomOrientLabel').textContent = ui.flipStage ? '舞台後方' : '舞台前方';
@@ -2165,6 +2363,7 @@
     document.querySelectorAll('.rail-item[data-drawer]').forEach(b => b.classList.toggle('active', b.dataset.drawer === ui.openDrawer));
     ['presets', 'props', 'music'].forEach(k => { $('drawer-' + k).style.display = k === ui.openDrawer ? 'flex' : 'none'; });
     if (ui.openDrawer) $('drawerTitle').textContent = titles[ui.openDrawer];
+    saveViewState();
     setTimeout(() => { drawStage(); renderTimeline(); }, 20);
   }
 
@@ -2401,13 +2600,17 @@
     const target = projectsStore.items.find(x => x.id === id); if (!target) return;
     if (ui.playing) setPlaying(false);
     const curr = getActiveProjectEntry(); curr.data = project; curr.updatedAt = Date.now();
+    saveViewState(true);
     activeProjectId = target.id; projectsStore.activeId = target.id; project = target.data;
     if (!project.floorColor) project.floorColor = 'dark';
     if (!Array.isArray(project.versions)) project.versions = [];
     history = { stack: [clone(project)], index: 0 };
     ui.activeFormIdx = 0; ui.currentTime = 0; ui.selectedDancers.clear(); ui.selectedPropId = null; ui.highlightDancerId = '';
+    applyViewStateForProject(activeProjectId);
     persistProjectsStore(); renderAll(); updateUndoButtons();
+    $('tlViewport').scrollLeft = ui.tlScrollLeft || 0;
     await restoreAudioForProject(activeProjectId);
+    $('tlViewport').scrollLeft = ui.tlScrollLeft || 0;
     if ($('projectsModal').classList.contains('open')) renderProjectsModal();
     toast(`已切換至「${project.title || '未命名專案'}」`);
   }
@@ -2677,8 +2880,8 @@
   window.addEventListener('pointerup', () => { scrubbing = false; });
 
   // ── Controls Wiring ──
-  $('btnToggleLeft').onclick = () => { ui.leftOpen = !ui.leftOpen; $('leftPanel').classList.toggle('collapsed', !ui.leftOpen); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
-  $('btnCloseLeft').onclick = () => { ui.leftOpen = false; $('leftPanel').classList.add('collapsed'); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
+  $('btnToggleLeft').onclick = () => { ui.leftOpen = !ui.leftOpen; $('leftPanel').classList.toggle('collapsed', !ui.leftOpen); saveViewState(); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
+  $('btnCloseLeft').onclick = () => { ui.leftOpen = false; $('leftPanel').classList.add('collapsed'); saveViewState(); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
   $('btnCloseDrawer').onclick = () => toggleRightDrawer(ui.openDrawer);
   document.querySelectorAll('.rail-item[data-drawer]').forEach(b => b.onclick = () => toggleRightDrawer(b.dataset.drawer));
   $('railComments').onclick = () => { renderCommentsModal(); $('commentsModal').classList.add('open'); };
@@ -2687,9 +2890,9 @@
 
   $('projectTitle').oninput = e => { project.title = e.target.value; saveProject(false); };
   $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
-  $('btnZoomIn').onclick = () => { ui.zoom = clamp(ui.zoom + 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; drawStage(); };
-  $('btnZoomOut').onclick = () => { ui.zoom = clamp(ui.zoom - 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; drawStage(); };
-  $('zoomReadout').onclick = () => { ui.zoom = 1; $('zoomReadout').textContent = '100%'; drawStage(); };
+  $('btnZoomIn').onclick = () => { ui.zoom = clamp(ui.zoom + 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; saveViewState(); drawStage(); };
+  $('btnZoomOut').onclick = () => { ui.zoom = clamp(ui.zoom - 0.15, 0.5, 2.2); $('zoomReadout').textContent = Math.round(ui.zoom * 100) + '%'; saveViewState(); drawStage(); };
+  $('zoomReadout').onclick = () => { ui.zoom = 1; $('zoomReadout').textContent = '100%'; saveViewState(); drawStage(); };
 
   // Timeline Zoom (Buttons + NLE-style Ctrl+Wheel anchored at mouse cursor)
   function setTimelineZoomAnchored(newZoom, anchorClientX = null) {
@@ -2705,10 +2908,13 @@
 
     const newW = $('tlContent').clientWidth || getTimelinePixelWidth();
     vp.scrollLeft = Math.max(0, (anchorTime / total) * newW - mouseX);
+    ui.tlScrollLeft = vp.scrollLeft;
+    saveViewState();
   }
   $('btnTlZoomIn').onclick = () => setTimelineZoomAnchored(ui.tlZoom * 1.4);
   $('btnTlZoomOut').onclick = () => setTimelineZoomAnchored(ui.tlZoom / 1.4);
-  $('btnTlFit').onclick = () => { ui.tlZoom = 1; $('tlViewport').scrollLeft = 0; renderTimeline(); };
+  $('btnTlFit').onclick = () => { ui.tlZoom = 1; ui.tlScrollLeft = 0; $('tlViewport').scrollLeft = 0; saveViewState(); renderTimeline(); };
+  $('tlViewport').addEventListener('scroll', () => { ui.tlScrollLeft = $('tlViewport').scrollLeft; saveViewState(); });
   $('tlViewport').addEventListener('wheel', e => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
@@ -2729,7 +2935,7 @@
       else if (ui.view === '3d') { ui.cam = { yaw: 0.48, pitch: 0.52, dist: 15.5, preset: 'iso' }; $('hudModeHint').textContent = '3D 立體檢視 · 拖曳旋轉舞台'; }
       else $('hudModeHint').textContent = '拖曳舞者調整位置 · 拖曳虛線中點可彎曲路徑';
       document.querySelectorAll('#cameraPresets button').forEach(b => b.classList.toggle('active', b.dataset.cam === ui.cam.preset));
-      updateSelectionUI(); drawStage();
+      saveViewState(); updateSelectionUI(); drawStage();
     };
   });
   document.querySelectorAll('#cameraPresets button').forEach(btn => {
@@ -2740,18 +2946,23 @@
       if (p === 'high') ui.cam = { yaw: 0.18, pitch: 1.05, dist: 15, preset: p };
       if (p === 'audience') ui.cam = { yaw: 0, pitch: 0.14, dist: 12.2, preset: p };
       if (p === 'front') ui.cam = { yaw: 0, pitch: 0.28, dist: 13.5, preset: p };
-      drawStage();
+      saveViewState(); drawStage();
     };
   });
 
-  $('btnFlipView').onclick = () => { ui.flipStage = !ui.flipStage; updateDisplayChecks(); drawStage(); };
+  $('btnFlipView').onclick = () => { ui.flipStage = !ui.flipStage; saveViewState(); updateDisplayChecks(); drawStage(); };
   function closeMenus() { document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open')); }
   $('btnDisplayMenu').onclick = e => { e.stopPropagation(); const open = $('displayMenu').classList.contains('open'); closeMenus(); if (!open) $('displayMenu').classList.add('open'); };
   $('btnExportMenu').onclick = e => { e.stopPropagation(); const open = $('exportMenu').classList.contains('open'); closeMenus(); if (!open) $('exportMenu').classList.add('open'); };
   window.addEventListener('click', closeMenus);
-  document.querySelectorAll('#displayMenu [data-toggle]').forEach(btn => { btn.onclick = e => { e.stopPropagation(); ui[btn.dataset.toggle] = !ui[btn.dataset.toggle]; updateDisplayChecks(); drawStage(); }; });
-  $('dispHighlightSel').onchange = e => { ui.highlightDancerId = e.target.value; renderDancers(); drawStage(); };
-  $('rehHighlight').onchange = e => { ui.highlightDancerId = e.target.value; renderDancers(); drawStage(); };
+  document.querySelectorAll('#displayMenu .disp-row[data-toggle]').forEach(row => {
+    row.onclick = e => { e.stopPropagation(); ui[row.dataset.toggle] = !ui[row.dataset.toggle]; saveViewState(); updateDisplayChecks(); drawStage(); };
+  });
+  document.querySelectorAll('#ghostSeg button').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); ui.ghostMode = btn.dataset.ghost; saveViewState(); updateDisplayChecks(); drawStage(); };
+  });
+  $('dispHighlightSel').onchange = e => { ui.highlightDancerId = e.target.value; saveViewState(); renderDancers(); drawStage(); };
+  $('rehHighlight').onchange = e => { ui.highlightDancerId = e.target.value; saveViewState(); renderDancers(); drawStage(); };
 
   // Dancer controls
   $('dancerSearch').oninput = e => { ui.dancerSearch = e.target.value; renderDancerRows(); };
@@ -2966,10 +3177,13 @@
 
   window.addEventListener('resize', () => { drawStage(); renderTimeline(); });
 
-  // Init + Restore saved audio from IndexedDB
+  // Init + Restore saved view state & audio from IndexedDB
+  applyViewStateForProject(activeProjectId);
   renderAll();
   updateUndoButtons();
-  restoreAudioForProject(activeProjectId);
+  restoreAudioForProject(activeProjectId).then(() => {
+    if (ui.tlScrollLeft) $('tlViewport').scrollLeft = ui.tlScrollLeft;
+  });
 })();
 </script>
 </body>
