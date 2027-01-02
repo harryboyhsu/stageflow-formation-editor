@@ -547,19 +547,143 @@
   .kbd-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
   kbd { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 5px; padding: 1px 6px; font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600; }
 
-  /* Rehearsal mode */
+  /* Rehearsal mode (Fullscreen dark layout) */
+  .reh-top-bar, .reh-sidebar, .reh-transport-bar { display: none; }
+  .app-shell.rehearsal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 236px;
+    grid-template-rows: 52px minmax(0, 1fr) 64px;
+    grid-template-areas:
+      "reh-top reh-side"
+      "reh-main reh-side"
+      "reh-bot reh-side";
+    background: #141519;
+    color: #f8fafc;
+  }
+  .app-shell.rehearsal .workspace { display: contents; }
   .app-shell.rehearsal .topbar,
   .app-shell.rehearsal .left-panel,
   .app-shell.rehearsal .right-drawer,
   .app-shell.rehearsal .right-rail,
-  .app-shell.rehearsal .formation-action-bar { display: none; }
-  .rehearsal-hud {
-    display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 99px; box-shadow: var(--shadow-lg);
-    padding: 6px 12px; align-items: center; gap: 7px; z-index: 150;
+  .app-shell.rehearsal .timeline-dock,
+  .app-shell.rehearsal .formation-action-bar,
+  .app-shell.rehearsal .stage-meta-right,
+  .app-shell.rehearsal .canvas-overlay-badge { display: none !important; }
+  .app-shell.rehearsal .stage-area {
+    grid-area: reh-main;
+    background: #ffffff;
+    color: var(--text);
+    margin: 0 0 0 16px;
+    padding: 8px 20px 8px;
+    border-radius: 8px 0 0 8px;
+    overflow: hidden;
   }
-  .app-shell.rehearsal .rehearsal-hud { display: flex; }
+  .app-shell.rehearsal .stage-meta-bar { min-height: 24px; }
+  .app-shell.rehearsal .stage-orient-label { font-size: 16px; color: #334155; }
+  .app-shell.rehearsal .canvas-frame { border-radius: 10px; box-shadow: none; border: 2px solid #2b3248; }
+  .app-shell.rehearsal .stage-orient-row .stage-orient-label { font-size: 12px; color: #475569; }
+  .app-shell.rehearsal .reh-top-bar {
+    grid-area: reh-top; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: #141519; position: relative; z-index: 160;
+  }
+  .reh-top-left { display: flex; align-items: center; gap: 8px; position: relative; min-width: 140px; }
+  .reh-top-center {
+    position: absolute; left: 50%; transform: translateX(-50%); top: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 170;
+  }
+  .reh-form-title { font-size: 14px; font-weight: 700; color: #f8fafc; letter-spacing: 0.02em; white-space: nowrap; }
+  .reh-close-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(55, 60, 72, 0.92); color: #f8fafc; border: 1px solid rgba(255,255,255,0.16);
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4); font-size: 15px; line-height: 1;
+  }
+  .reh-close-btn:hover { background: rgba(71, 85, 105, 0.98); transform: scale(1.04); }
+  .reh-pill-dark {
+    height: 32px; padding: 0 14px; border-radius: 99px;
+    background: #272932; color: #f1f5f9; border: 1px solid rgba(255,255,255,0.12);
+    font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .reh-pill-dark:hover { background: #333642; border-color: rgba(255,255,255,0.22); }
+  .reh-pill-dark.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .reh-popover {
+    display: none; position: absolute; z-index: 220; min-width: 170px; max-height: 280px; overflow-y: auto;
+    background: #1e2028; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+    padding: 6px; box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+  }
+  .reh-popover.open { display: flex; flex-direction: column; gap: 2px; }
+  .reh-popover.down { top: 38px; left: 0; }
+  .reh-popover.up { bottom: 44px; left: 50%; transform: translateX(-50%); }
+  .reh-pop-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px;
+    color: #e2e8f0; font-size: 12.5px; font-weight: 500; text-align: left; width: 100%; justify-content: flex-start;
+  }
+  .reh-pop-item:hover { background: rgba(255,255,255,0.08); }
+  .reh-pop-item.active { background: rgba(37,99,235,0.28); color: #93c5fd; font-weight: 700; }
+  .reh-pop-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .app-shell.rehearsal .reh-sidebar {
+    grid-area: reh-side; display: flex; flex-direction: column;
+    background: #101116; border-left: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 14px 16px; gap: 16px; overflow: hidden;
+  }
+  .reh-side-top { display: flex; justify-content: flex-end; }
+  .reh-icon-circle {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #272932; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .reh-icon-circle:hover { background: #343746; }
+  .reh-side-section { display: flex; flex-direction: column; gap: 8px; }
+  .reh-cd-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .reh-cd-label { font-size: 12px; font-weight: 600; color: #f472b6; display: inline-flex; align-items: center; gap: 5px; }
+  .reh-mute-btn {
+    width: 26px; height: 26px; border-radius: 6px; color: #cbd5e1;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .reh-mute-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .reh-mute-btn.muted { color: #f87171; }
+  .reh-cd-num { font-size: 40px; font-weight: 800; line-height: 1; color: #ffffff; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 4px; }
+  .reh-cd-num small { font-size: 14px; font-weight: 600; color: #cbd5e1; }
+  .reh-progress-track { width: 100%; height: 4px; border-radius: 99px; background: #2b2e3a; overflow: hidden; }
+  .reh-progress-fill { height: 100%; width: 0%; background: #3b82f6; border-radius: 99px; transition: width 0.08s linear; }
+  .reh-next-label { font-size: 13px; font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reh-next-card {
+    background: #2b2e37; border-radius: 10px; padding: 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: center; height: 106px;
+  }
+  .reh-next-card canvas { display: block; }
+  .reh-after-next { font-size: 11.5px; color: #94a3b8; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reh-side-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0; }
+  .reh-beat-big {
+    font-size: 54px; font-weight: 800; color: #f8fafc; line-height: 1;
+    font-variant-numeric: tabular-nums; padding-top: 2px; transition: transform 0.08s ease;
+  }
+  .reh-beat-big.pulse { transform: scale(1.09); color: #93c5fd; }
+
+  .app-shell.rehearsal .reh-transport-bar {
+    grid-area: reh-bot; display: flex; align-items: center; justify-content: center;
+    gap: 10px; padding: 0 16px; background: #141519; position: relative; z-index: 160;
+  }
+  .reh-t-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #272932; color: #f1f5f9; border: 1px solid rgba(255,255,255,0.08);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .reh-t-btn:hover { background: #343746; }
+  .reh-t-btn.play { width: 40px; height: 40px; background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .reh-t-btn.play:hover { background: #1d4ed8; }
+  .reh-form-picker-wrap { position: relative; }
+  .reh-timecode { font-size: 12.5px; font-weight: 600; color: #cbd5e1; font-variant-numeric: tabular-nums; padding: 0 4px; }
+  .reh-timecode span { color: #64748b; }
+  .reh-beat-pill {
+    height: 32px; padding: 0 14px; border-radius: 99px;
+    background: #2563eb; color: #fff; font-size: 12.5px; font-weight: 700;
+    font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;
+  }
+  .reh-beat-pill:hover { background: #1d4ed8; }
+
   .countdown-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 300; align-items: center; justify-content: center; font-size: 120px; font-weight: 800; color: #fff; }
   .countdown-overlay.show { display: flex; }
 
@@ -716,18 +840,70 @@
     </div>
   </header>
 
-  <!-- ── Rehearsal Floating HUD ── -->
-  <div class="rehearsal-hud" id="rehearsalHud">
-    <strong id="rehFormTitle" style="font-size:13px;"></strong>
-    <span class="divider-v" style="height:18px;"></span>
-    <select id="rehHighlight" style="height:28px;border:1px solid var(--border);border-radius:99px;padding:0 8px;font-size:12px;">
-      <option value="">不特別追蹤</option>
-    </select>
-    <button class="pill-btn sm" id="btnRehCountdown">3-2-1 倒數</button>
-    <button class="pill-btn sm" id="btnRehPrev">◀</button>
-    <button class="pill-btn primary sm" id="btnRehPlay">播放</button>
-    <button class="pill-btn sm" id="btnRehNext">▶</button>
-    <button class="pill-btn sm" id="btnExitRehearsal">結束排練</button>
+  <!-- ── Rehearsal Fullscreen UI ── -->
+  <div class="reh-top-bar" id="rehTopBar">
+    <div class="reh-top-left">
+      <button class="reh-pill-dark" id="btnRehHighlight" title="突出顯示特定舞者">突出顯示我</button>
+      <div class="reh-popover down" id="rehHighlightPop"></div>
+    </div>
+    <div class="reh-top-center">
+      <div class="reh-form-title" id="rehFormTitle">隊型 1</div>
+      <button class="reh-close-btn" id="btnExitRehearsal" title="結束排練（Esc）">✕</button>
+    </div>
+    <div style="min-width:140px;"></div>
+  </div>
+
+  <aside class="reh-sidebar" id="rehSidebar">
+    <div class="reh-side-top">
+      <button class="reh-icon-circle" id="btnRehFsToggle" title="切換全螢幕">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+    </div>
+    <div class="reh-side-section">
+      <div class="reh-cd-head">
+        <span class="reh-cd-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          隊形轉換倒數
+        </span>
+        <button class="reh-mute-btn" id="btnRehMute" title="靜音 / 解除靜音">
+          <svg id="rehMuteIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+      <div class="reh-cd-num"><span id="rehCountdownSec">0</span><small id="rehCountdownUnit">秒</small></div>
+      <div class="reh-progress-track"><div class="reh-progress-fill" id="rehProgressFill"></div></div>
+    </div>
+    <div class="reh-side-section">
+      <div class="reh-next-label" id="rehNextLabel">下一個：—</div>
+      <div class="reh-next-card"><canvas id="rehNextCanvas"></canvas></div>
+      <div class="reh-after-next" id="rehAfterNext"></div>
+    </div>
+    <div class="reh-side-divider"></div>
+    <div class="reh-side-section" style="flex:1;">
+      <div class="reh-beat-big" id="rehBeatBig">1</div>
+    </div>
+  </aside>
+
+  <div class="reh-transport-bar" id="rehTransportBar">
+    <button class="reh-t-btn" id="btnRehStart" title="回到開頭">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="5" x2="6" y2="19"/><polygon points="18 5 9 12 18 19 18 5"/></svg>
+    </button>
+    <button class="reh-t-btn" id="btnRehPrev" title="上一個隊型">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <button class="reh-t-btn play" id="btnRehPlay" title="播放 / 暫停">
+      <svg id="rehPlayIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+    </button>
+    <button class="reh-t-btn" id="btnRehNext" title="下一個隊型">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="reh-form-picker-wrap">
+      <button class="reh-pill-dark" id="btnRehFormPicker" title="切換隊型"><span id="rehFormIdxText">1/1</span> ⌃</button>
+      <div class="reh-popover up" id="rehFormPickerPop"></div>
+    </div>
+    <span class="reh-timecode" id="rehTimecode">0:00 <span>/ 0:00</span></span>
+    <button class="reh-pill-dark" id="btnRehSpeed" title="切換播放速度">×1</button>
+    <button class="reh-beat-pill" id="btnRehBeatPill" title="點擊 3-2-1 倒數開始播放">1、2、3、4</button>
+    <button class="reh-pill-dark" id="btnRehLoop" title="切換循環模式">⇄ 循環</button>
   </div>
   <div class="countdown-overlay" id="countdownOverlay">3</div>
 
@@ -2034,12 +2210,30 @@
       const pxW = (b.dur / total) * tlW;
       const cc = (f.comments || []).length;
 
+      // Compute miniature stage preview dimensions preserving stage aspect ratio (never stretched)
+      const blockInnerW = Math.max(8, pxW - 6);
+      const previewH = 34;
+      const padX = Math.min(6, Math.max(2, blockInnerW * 0.1));
+      const padY = 4;
+      const maxStageW = Math.max(4, blockInnerW - padX * 2);
+      const maxStageH = Math.max(4, previewH - padY * 2);
+      const stageRatio = Math.max(0.25, (Number(project.stageWidth) || 12) / (Number(project.stageDepth) || 8));
+      let drawW = maxStageH * stageRatio;
+      let drawH = maxStageH;
+      if (drawW > maxStageW) {
+        drawW = maxStageW;
+        drawH = drawW / stageRatio;
+      }
+      const canvasCssW = Math.max(8, Math.min(Math.round(blockInnerW), Math.ceil(drawW + padX * 2)));
+      const canvasCssH = previewH;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
       const el = document.createElement('div');
       el.className = 'f-block' + (idx === ui.activeFormIdx ? ' active' : '');
       el.style.left = `${leftPct}%`;
       el.style.width = `calc(${widthPct}% - 2px)`;
       el.innerHTML = `
-        <canvas class="f-block-canvas" width="${Math.max(48, Math.min(260, Math.round(pxW)))}" height="56"></canvas>
+        <canvas class="f-block-canvas" width="${Math.round(canvasCssW * dpr)}" height="${Math.round(canvasCssH * dpr)}" style="width:${canvasCssW}px;height:${canvasCssH}px;"></canvas>
         ${b.transDur > 0 ? `<div class="f-block-trans" style="width:${transPct}%" title="過場 ${b.transDur.toFixed(1)}s"></div>` : ''}
         ${cc > 0 ? `<span class="f-cmt-badge">${cc}</span>` : ''}
         <div class="f-block-footer">
@@ -2049,15 +2243,20 @@
         <div class="f-block-resize" title="拖曳調整隊型時長"></div>
       `;
 
-      // Miniature stage dots preview
+      // Miniature stage dots preview (aspect-ratio preserved, crisp at DPR)
       const tc = el.querySelector('canvas'), ctx = tc.getContext('2d');
-      ctx.fillStyle = '#141824'; ctx.fillRect(0, 0, tc.width, tc.height);
-      const padX = Math.min(18, tc.width * 0.14);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvasCssW, canvasCssH);
+      const offsetX = (canvasCssW - drawW) / 2;
+      const offsetY = (canvasCssH - drawH) / 2;
+      const dotR = clamp(Math.min(drawW, drawH) * 0.11, 1.8, 3);
       project.dancers.forEach(d => {
         const st = getDancerState(f, d.id); if (!st.onStage) return;
+        const dx = offsetX + (st.x / project.stageWidth + 0.5) * drawW;
+        const dy = offsetY + (st.y / project.stageDepth + 0.5) * drawH;
         ctx.fillStyle = d.color;
         ctx.beginPath();
-        ctx.arc((st.x / project.stageWidth + 0.5) * (tc.width - padX * 2) + padX, (st.y / project.stageDepth + 0.5) * (tc.height - 24) + 6, 3, 0, Math.PI * 2);
+        ctx.arc(dx, dy, dotR, 0, Math.PI * 2);
         ctx.fill();
       });
 
@@ -2110,7 +2309,8 @@
     $('faNote').value = f.note || '';
     $('faTransWrap').style.display = ui.activeFormIdx === 0 ? 'none' : 'inline-flex';
     $('btnDelForm').disabled = project.formations.length <= 1;
-    $('rehFormTitle').textContent = `${f.name} · ${ui.activeFormIdx + 1}/${project.formations.length}`;
+    $('rehFormTitle').textContent = f.name;
+    if (typeof updateRehearsalUI === 'function') updateRehearsalUI();
   }
 
   // ── UI Renderers ──
@@ -2120,7 +2320,9 @@
     $('onStageCount').textContent = `台上 ${onCount}`;
 
     const opts = '<option value="">不特別追蹤</option>' + project.dancers.map(d => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join('');
-    ['rehHighlight', 'dispHighlightSel'].forEach(id => { $(id).innerHTML = opts; $(id).value = ui.highlightDancerId || ''; });
+    $('dispHighlightSel').innerHTML = opts;
+    $('dispHighlightSel').value = ui.highlightDancerId || '';
+    if (typeof renderRehearsalHighlightPop === 'function') renderRehearsalHighlightPop();
 
     $('dancerInspector').innerHTML = '';
     renderDancerRows();
@@ -2746,7 +2948,7 @@
   function setPlaying(val) {
     ui.playing = val;
     $('playIcon').innerHTML = val ? '<rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/>' : '<polygon points="5 3 19 12 5 21 5 3"/>';
-    $('btnRehPlay').textContent = val ? '暫停' : '播放';
+    $('rehPlayIcon').innerHTML = val ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>' : '<polygon points="6 4 20 12 6 20 6 4"/>';
     if (audio.el) {
       audio.el.muted = audio.muted; audio.el.playbackRate = ui.speed;
       if (val) { audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, (audio.el.duration || ui.currentTime) - 0.05)); audio.el.play().catch(() => {}); }
@@ -3020,16 +3222,230 @@
   $('btnDelForm').onclick = () => { if (project.formations.length <= 1 || !confirm(`確定刪除「${project.formations[ui.activeFormIdx].name}」？`)) return; project.formations.splice(ui.activeFormIdx, 1); ui.activeFormIdx = clamp(ui.activeFormIdx, 0, project.formations.length - 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); saveProject(true); renderAll(); };
 
   // Transport & Rehearsal
+  let rehEnteredNativeFs = false;
+  let rehLastBeat = -1;
+
+  function renderRehearsalHighlightPop() {
+    const pop = $('rehHighlightPop');
+    if (!pop) return;
+    const btn = $('btnRehHighlight');
+    const hlDancer = project.dancers.find(d => d.id === ui.highlightDancerId);
+    btn.classList.toggle('active', !!hlDancer);
+    btn.textContent = hlDancer ? `★ ${hlDancer.name}` : '突出顯示我';
+    pop.innerHTML = `<button class="reh-pop-item ${!ui.highlightDancerId ? 'active' : ''}" data-hl=""><span class="reh-pop-dot" style="background:#64748b"></span>不特別追蹤</button>` +
+      project.dancers.map(d => `<button class="reh-pop-item ${ui.highlightDancerId === d.id ? 'active' : ''}" data-hl="${d.id}"><span class="reh-pop-dot" style="background:${d.color}"></span>${escapeHtml(d.name)}</button>`).join('');
+    pop.querySelectorAll('[data-hl]').forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        ui.highlightDancerId = el.dataset.hl;
+        pop.classList.remove('open');
+        saveViewState();
+        renderDancers();
+        drawStage();
+      };
+    });
+  }
+
+  function renderRehearsalFormPickerPop() {
+    const pop = $('rehFormPickerPop');
+    if (!pop) return;
+    pop.innerHTML = project.formations.map((f, i) =>
+      `<button class="reh-pop-item ${i === ui.activeFormIdx ? 'active' : ''}" data-fi="${i}"><span class="reh-pop-dot" style="background:${f.color || '#6366f1'}"></span>${i + 1}. ${escapeHtml(f.name)}<span style="margin-left:auto;font-size:11px;color:#94a3b8;">${Number(f.duration).toFixed(1)}s</span></button>`
+    ).join('');
+    pop.querySelectorAll('[data-fi]').forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        const i = Number(el.dataset.fi);
+        ui.activeFormIdx = clamp(i, 0, project.formations.length - 1);
+        ui.currentTime = getFormationStartTime(ui.activeFormIdx);
+        if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime));
+        pop.classList.remove('open');
+        renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI();
+      };
+    });
+  }
+
+  function drawRehearsalNextPreview(nextForm) {
+    const c = $('rehNextCanvas');
+    if (!c) return;
+    const card = c.parentElement;
+    const cw = Math.max(80, (card ? card.clientWidth : 200) - 20);
+    const ch = Math.max(48, (card ? card.clientHeight : 100) - 20);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
+      c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+      c.style.width = `${cw}px`; c.style.height = `${ch}px`;
+    }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    if (!nextForm) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('已是最後一個隊型', cw / 2, ch / 2);
+      return;
+    }
+    const stageRatio = Math.max(0.25, (Number(project.stageWidth) || 12) / (Number(project.stageDepth) || 8));
+    let drawW = ch * stageRatio, drawH = ch;
+    if (drawW > cw) { drawW = cw; drawH = drawW / stageRatio; }
+    const ox = (cw - drawW) / 2, oy = (ch - drawH) / 2;
+    const dotR = clamp(Math.min(drawW, drawH) * 0.055, 2.5, 4.5);
+    project.dancers.forEach(d => {
+      const st = getDancerState(nextForm, d.id);
+      if (!st.onStage) return;
+      const sx = ox + (st.x / project.stageWidth + 0.5) * drawW;
+      const sy = oy + (st.y / project.stageDepth + 0.5) * drawH;
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function updateRehearsalUI() {
+    if (!ui.rehearsal) return;
+    const { blocks, total } = getTimelineSegments();
+    const curBlock = blocks[ui.activeFormIdx] || blocks[0];
+    const nextBlock = blocks[ui.activeFormIdx + 1] || null;
+    const afterBlock = blocks[ui.activeFormIdx + 2] || null;
+    const f = curBlock ? curBlock.form : project.formations[ui.activeFormIdx];
+    if (f) $('rehFormTitle').textContent = f.name;
+    $('rehFormIdxText').textContent = `${ui.activeFormIdx + 1}/${project.formations.length}`;
+    $('rehTimecode').innerHTML = `${formatTime(ui.currentTime)} <span>/ ${formatTime(total)}</span>`;
+    $('btnRehSpeed').textContent = `×${ui.speed}`;
+
+    const loopLabels = { all: '⇄ 循環', form: '⇄ 本隊型', off: '⇄ 不循環' };
+    $('btnRehLoop').textContent = loopLabels[ui.loopMode] || '⇄ 循環';
+    $('btnRehLoop').classList.toggle('active', ui.loopMode !== 'off');
+
+    // Mute icon sync
+    $('btnRehMute').classList.toggle('muted', !!audio.muted);
+    $('rehMuteIcon').innerHTML = audio.muted
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+
+    // Countdown & progress to next formation
+    if (curBlock && nextBlock) {
+      const rem = Math.max(0, nextBlock.start - ui.currentTime);
+      $('rehCountdownSec').textContent = String(Math.ceil(rem));
+      $('rehCountdownUnit').style.display = '';
+      const pct = curBlock.dur > 0 ? clamp(((ui.currentTime - curBlock.start) / curBlock.dur) * 100, 0, 100) : 0;
+      $('rehProgressFill').style.width = `${pct}%`;
+    } else if (curBlock) {
+      const rem = Math.max(0, curBlock.end - ui.currentTime);
+      $('rehCountdownSec').textContent = String(Math.ceil(rem));
+      $('rehCountdownUnit').style.display = '';
+      const pct = curBlock.dur > 0 ? clamp(((ui.currentTime - curBlock.start) / curBlock.dur) * 100, 0, 100) : 0;
+      $('rehProgressFill').style.width = `${pct}%`;
+    }
+
+    // Next & after-next preview
+    $('rehNextLabel').textContent = nextBlock ? `下一個：${nextBlock.form.name}` : '下一個：結束';
+    drawRehearsalNextPreview(nextBlock ? nextBlock.form : null);
+    $('rehAfterNext').textContent = afterBlock ? `然後：${afterBlock.form.name} · ${Number(afterBlock.form.duration).toFixed(1)} 秒` : '';
+
+    // 8-count big beat & 4-beat pill
+    const bpm = project.bpm || 120, offset = Number(project.beatOffset) || 0;
+    const totalBeats = Math.max(0, Math.floor((ui.currentTime - offset) / (60 / bpm)));
+    const beatIn8 = (totalBeats % 8) + 1;
+    const beatEl = $('rehBeatBig');
+    beatEl.textContent = String(beatIn8);
+    if (beatIn8 !== rehLastBeat && ui.playing) {
+      rehLastBeat = beatIn8;
+      beatEl.classList.add('pulse');
+      setTimeout(() => beatEl.classList.remove('pulse'), 90);
+    }
+    $('btnRehBeatPill').textContent = beatIn8 <= 4 ? '1、2、3、4' : '5、6、7、8';
+  }
+
+  function enterRehearsal() {
+    ui.rehearsal = true;
+    $('appShell').classList.add('rehearsal');
+    renderRehearsalHighlightPop();
+    renderRehearsalFormPickerPop();
+    const docEl = document.documentElement;
+    if (docEl.requestFullscreen && !document.fullscreenElement) {
+      docEl.requestFullscreen().then(() => { rehEnteredNativeFs = true; }).catch(() => { rehEnteredNativeFs = false; });
+    }
+    setTimeout(() => { drawStage(); renderTimeline(); updateRehearsalUI(); }, 30);
+  }
+
+  function exitRehearsal() {
+    ui.rehearsal = false;
+    $('appShell').classList.remove('rehearsal');
+    $('rehHighlightPop').classList.remove('open');
+    $('rehFormPickerPop').classList.remove('open');
+    if (document.fullscreenElement && document.exitFullscreen) {
+      rehEnteredNativeFs = false;
+      document.exitFullscreen().catch(() => {});
+    }
+    setTimeout(() => { drawStage(); renderTimeline(); }, 30);
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && rehEnteredNativeFs && ui.rehearsal) {
+      rehEnteredNativeFs = false;
+      exitRehearsal();
+    } else if (ui.rehearsal) {
+      setTimeout(() => { drawStage(); updateRehearsalUI(); }, 40);
+    }
+  });
+
   $('btnPlay').onclick = () => setPlaying(!ui.playing);
   $('btnRehPlay').onclick = () => setPlaying(!ui.playing);
-  $('btnPrevForm').onclick = () => { ui.activeFormIdx = Math.max(0, ui.activeFormIdx - 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); };
-  $('btnNextForm').onclick = () => { ui.activeFormIdx = Math.min(project.formations.length - 1, ui.activeFormIdx + 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); };
+  $('btnRehStart').onclick = () => {
+    ui.activeFormIdx = 0; ui.currentTime = 0;
+    if (audio.el && !ui.playing) audio.el.currentTime = 0;
+    renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI();
+  };
+  $('btnPrevForm').onclick = () => { ui.activeFormIdx = Math.max(0, ui.activeFormIdx - 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI(); };
+  $('btnNextForm').onclick = () => { ui.activeFormIdx = Math.min(project.formations.length - 1, ui.activeFormIdx + 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI(); };
   $('btnRehPrev').onclick = $('btnPrevForm').onclick; $('btnRehNext').onclick = $('btnNextForm').onclick;
-  $('btnLoopMode').onclick = () => { const o = ['all', 'form', 'off'], l = { all: '循環：全部', form: '循環：本隊型', off: '循環：關' }; ui.loopMode = o[(o.indexOf(ui.loopMode) + 1) % o.length]; $('btnLoopMode').textContent = l[ui.loopMode]; };
-  $('btnSpeedCycle').onclick = () => { ui.speed = SPEED_STEPS[(SPEED_STEPS.indexOf(ui.speed) + 1) % SPEED_STEPS.length]; $('btnSpeedCycle').textContent = `×${ui.speed}`; if (audio.el) audio.el.playbackRate = ui.speed; };
-  $('btnRehearsal').onclick = () => { ui.rehearsal = true; $('appShell').classList.add('rehearsal'); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
-  $('btnExitRehearsal').onclick = () => { ui.rehearsal = false; $('appShell').classList.remove('rehearsal'); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
-  $('btnRehCountdown').onclick = () => { let n = 3; const ov = $('countdownOverlay'); ov.textContent = n; ov.classList.add('show'); const t = setInterval(() => { n--; if (n <= 0) { clearInterval(t); ov.classList.remove('show'); ui.currentTime = getFormationStartTime(ui.activeFormIdx); setPlaying(true); } else ov.textContent = n; }, 850); };
+  $('btnLoopMode').onclick = () => { const o = ['all', 'form', 'off'], l = { all: '循環：全部', form: '循環：本隊型', off: '循環：關' }; ui.loopMode = o[(o.indexOf(ui.loopMode) + 1) % o.length]; $('btnLoopMode').textContent = l[ui.loopMode]; updateRehearsalUI(); };
+  $('btnRehLoop').onclick = $('btnLoopMode').onclick;
+  $('btnSpeedCycle').onclick = () => { ui.speed = SPEED_STEPS[(SPEED_STEPS.indexOf(ui.speed) + 1) % SPEED_STEPS.length]; $('btnSpeedCycle').textContent = `×${ui.speed}`; if (audio.el) audio.el.playbackRate = ui.speed; updateRehearsalUI(); };
+  $('btnRehSpeed').onclick = $('btnSpeedCycle').onclick;
+  $('btnRehMute').onclick = () => {
+    audio.muted = !audio.muted;
+    $('chkAudioMute').checked = audio.muted;
+    if (audio.el) audio.el.muted = audio.muted;
+    updateRehearsalUI();
+  };
+  $('btnRehHighlight').onclick = e => {
+    e.stopPropagation();
+    $('rehFormPickerPop').classList.remove('open');
+    renderRehearsalHighlightPop();
+    $('rehHighlightPop').classList.toggle('open');
+  };
+  $('btnRehFormPicker').onclick = e => {
+    e.stopPropagation();
+    $('rehHighlightPop').classList.remove('open');
+    renderRehearsalFormPickerPop();
+    $('rehFormPickerPop').classList.toggle('open');
+  };
+  $('btnRehFsToggle').onclick = () => {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      rehEnteredNativeFs = false;
+      document.exitFullscreen().catch(() => {});
+    } else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().then(() => { rehEnteredNativeFs = true; }).catch(() => {});
+    }
+  };
+  document.addEventListener('click', () => {
+    $('rehHighlightPop')?.classList.remove('open');
+    $('rehFormPickerPop')?.classList.remove('open');
+  });
+  $('btnRehearsal').onclick = enterRehearsal;
+  $('btnExitRehearsal').onclick = exitRehearsal;
+  $('btnRehBeatPill').onclick = () => {
+    let n = 3; const ov = $('countdownOverlay'); ov.textContent = n; ov.classList.add('show');
+    const t = setInterval(() => {
+      n--;
+      if (n <= 0) { clearInterval(t); ov.classList.remove('show'); ui.currentTime = getFormationStartTime(ui.activeFormIdx); setPlaying(true); }
+      else ov.textContent = n;
+    }, 850);
+  };
 
   // Modals
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).classList.remove('open'));
