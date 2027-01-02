@@ -588,17 +588,10 @@
   }
   .reh-top-left { display: flex; align-items: center; gap: 8px; position: relative; min-width: 140px; }
   .reh-top-center {
-    position: absolute; left: 50%; transform: translateX(-50%); top: 6px;
-    display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 170;
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center; z-index: 170;
   }
   .reh-form-title { font-size: 14px; font-weight: 700; color: #f8fafc; letter-spacing: 0.02em; white-space: nowrap; }
-  .reh-close-btn {
-    width: 34px; height: 34px; border-radius: 50%;
-    background: rgba(55, 60, 72, 0.92); color: #f8fafc; border: 1px solid rgba(255,255,255,0.16);
-    display: inline-flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.4); font-size: 15px; line-height: 1;
-  }
-  .reh-close-btn:hover { background: rgba(71, 85, 105, 0.98); transform: scale(1.04); }
   .reh-pill-dark {
     height: 32px; padding: 0 14px; border-radius: 99px;
     background: #272932; color: #f1f5f9; border: 1px solid rgba(255,255,255,0.12);
@@ -848,14 +841,13 @@
     </div>
     <div class="reh-top-center">
       <div class="reh-form-title" id="rehFormTitle">隊型 1</div>
-      <button class="reh-close-btn" id="btnExitRehearsal" title="結束排練（Esc）">✕</button>
     </div>
     <div style="min-width:140px;"></div>
   </div>
 
   <aside class="reh-sidebar" id="rehSidebar">
     <div class="reh-side-top">
-      <button class="reh-icon-circle" id="btnRehFsToggle" title="切換全螢幕">
+      <button class="reh-icon-circle" id="btnRehFsToggle" title="結束排練 / 退出全螢幕（Esc）">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
     </div>
@@ -3254,12 +3246,8 @@
     pop.querySelectorAll('[data-fi]').forEach(el => {
       el.onclick = e => {
         e.stopPropagation();
-        const i = Number(el.dataset.fi);
-        ui.activeFormIdx = clamp(i, 0, project.formations.length - 1);
-        ui.currentTime = getFormationStartTime(ui.activeFormIdx);
-        if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime));
         pop.classList.remove('open');
-        renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI();
+        jumpToFormation(Number(el.dataset.fi));
       };
     });
   }
@@ -3391,15 +3379,27 @@
     }
   });
 
+  function jumpToFormation(idx) {
+    const targetIdx = clamp(idx, 0, project.formations.length - 1);
+    ui.activeFormIdx = targetIdx;
+    ui.currentTime = getFormationStartTime(targetIdx);
+    if (audio.el) {
+      const dur = Number.isFinite(audio.el.duration) && audio.el.duration > 0 ? audio.el.duration : null;
+      const targetAudioT = dur !== null ? Math.min(ui.currentTime, Math.max(0, dur - 0.05)) : ui.currentTime;
+      audio.el.currentTime = targetAudioT;
+      if (ui.playing && audio.el.paused && (dur === null || ui.currentTime < dur - 0.05)) {
+        audio.el.play().catch(() => {});
+      }
+    }
+    lastTs = performance.now();
+    renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI();
+  }
+
   $('btnPlay').onclick = () => setPlaying(!ui.playing);
   $('btnRehPlay').onclick = () => setPlaying(!ui.playing);
-  $('btnRehStart').onclick = () => {
-    ui.activeFormIdx = 0; ui.currentTime = 0;
-    if (audio.el && !ui.playing) audio.el.currentTime = 0;
-    renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI();
-  };
-  $('btnPrevForm').onclick = () => { ui.activeFormIdx = Math.max(0, ui.activeFormIdx - 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI(); };
-  $('btnNextForm').onclick = () => { ui.activeFormIdx = Math.min(project.formations.length - 1, ui.activeFormIdx + 1); ui.currentTime = getFormationStartTime(ui.activeFormIdx); if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime)); renderTimeline(); renderDancers(); drawStage(); updateRehearsalUI(); };
+  $('btnRehStart').onclick = () => jumpToFormation(0);
+  $('btnPrevForm').onclick = () => jumpToFormation(ui.activeFormIdx - 1);
+  $('btnNextForm').onclick = () => jumpToFormation(ui.activeFormIdx + 1);
   $('btnRehPrev').onclick = $('btnPrevForm').onclick; $('btnRehNext').onclick = $('btnNextForm').onclick;
   $('btnLoopMode').onclick = () => { const o = ['all', 'form', 'off'], l = { all: '循環：全部', form: '循環：本隊型', off: '循環：關' }; ui.loopMode = o[(o.indexOf(ui.loopMode) + 1) % o.length]; $('btnLoopMode').textContent = l[ui.loopMode]; updateRehearsalUI(); };
   $('btnRehLoop').onclick = $('btnLoopMode').onclick;
@@ -3423,20 +3423,12 @@
     renderRehearsalFormPickerPop();
     $('rehFormPickerPop').classList.toggle('open');
   };
-  $('btnRehFsToggle').onclick = () => {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      rehEnteredNativeFs = false;
-      document.exitFullscreen().catch(() => {});
-    } else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().then(() => { rehEnteredNativeFs = true; }).catch(() => {});
-    }
-  };
+  $('btnRehFsToggle').onclick = exitRehearsal;
   document.addEventListener('click', () => {
     $('rehHighlightPop')?.classList.remove('open');
     $('rehFormPickerPop')?.classList.remove('open');
   });
   $('btnRehearsal').onclick = enterRehearsal;
-  $('btnExitRehearsal').onclick = exitRehearsal;
   $('btnRehBeatPill').onclick = () => {
     let n = 3; const ov = $('countdownOverlay'); ov.textContent = n; ov.classList.add('show');
     const t = setInterval(() => {
@@ -3562,7 +3554,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('actOpenCmd').click(); return; }
     if (e.key === 'Escape') {
       document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
-      if (ui.rehearsal) $('btnExitRehearsal').click();
+      if (ui.rehearsal) exitRehearsal();
       else { ui.selectedDancers.clear(); ui.selectedPropId = null; renderDancers(); renderProps(); drawStage(); }
       return;
     }
@@ -3576,7 +3568,7 @@
     else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); }
     else if (e.key.toLowerCase() === 'r' && ui.selectedDancers.size > 0) { const f = project.formations[ui.activeFormIdx], delta = e.shiftKey ? -45 : 45; ui.selectedDancers.forEach(id => setDancerState(f, id, { rot: getDancerState(f, id).rot + delta })); saveProject(true); drawStage(); }
     else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-      if (ui.selectedDancers.size > 0) {
+      if (ui.selectedDancers.size > 0 && !ui.rehearsal) {
         e.preventDefault(); const f = project.formations[ui.activeFormIdx], step = e.shiftKey ? 0.5 : 0.25;
         const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
         const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
