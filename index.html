@@ -2229,7 +2229,7 @@
     blocks.forEach(b => {
       const f = b.form, idx = b.idx;
       const leftPct = (b.start / total) * 100;
-      const widthPct = Math.max(0.8, (b.dur / total) * 100);
+      const widthPct = (b.dur / total) * 100;
       const transPct = b.dur > 0 ? (b.transDur / b.dur) * 100 : 0;
       const pxW = (b.dur / total) * tlW;
       const cc = (f.comments || []).length;
@@ -2255,7 +2255,7 @@
       const el = document.createElement('div');
       el.className = 'f-block' + (idx === ui.activeFormIdx ? ' active' : '');
       el.style.left = `${leftPct}%`;
-      el.style.width = `calc(${widthPct}% - 2px)`;
+      el.style.width = pxW >= 12 ? `calc(${widthPct}% - 2px)` : `${Math.max(4, Math.round(pxW - 1))}px`;
       el.innerHTML = `
         <canvas class="f-block-canvas" width="${Math.round(canvasCssW * dpr)}" height="${Math.round(canvasCssH * dpr)}" style="width:${canvasCssW}px;height:${canvasCssH}px;"></canvas>
         ${b.transDur > 0 ? `<div class="f-block-trans" style="width:${transPct}%" title="過場 ${b.transDur.toFixed(1)}s"></div><div class="f-block-trans-resize" style="left:clamp(4px, calc(${transPct}% - 5px), calc(100% - 14px));" title="拖曳調整隊形轉換長度（接近時間軸自動吸附）"></div>` : ''}
