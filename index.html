@@ -1737,7 +1737,7 @@
   }
   function getCurveCp(p0, p1, c) { return { x: (p0.x + p1.x) / 2 + (c?.dx || 0), y: (p0.y + p1.y) / 2 + (c?.dy || 0) }; }
   function getLiveStates() {
-    if (ui.playing) {
+    if (ui.playing || ui.scrubbing) {
       const { segs, total } = getTimelineSegments();
       const ct = clamp(ui.currentTime, 0, total);
       const seg = segs.find(s => ct >= s.start && ct <= s.end) || segs[segs.length - 1];
@@ -2257,7 +2257,11 @@
         if (e.target.classList.contains('f-block-resize')) return;
         ui.activeFormIdx = idx;
         ui.currentTime = getFormationStartTime(idx);
-        if (audio.el && !ui.playing) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime));
+        if (audio.el) {
+          const dur = Number.isFinite(audio.el.duration) && audio.el.duration > 0 ? audio.el.duration : null;
+          audio.el.currentTime = dur !== null ? Math.min(ui.currentTime, Math.max(0, dur - 0.05)) : ui.currentTime;
+        }
+        lastTs = performance.now();
         renderAll();
       });
 
@@ -3061,17 +3065,31 @@
   }, { passive: false });
 
   // Scrubbing on ruler or waveform
-  let scrubbing = false;
   function scrubAt(e) {
     const r = $('tlContent').getBoundingClientRect();
     const frac = clamp((e.clientX - r.left) / r.width, 0, 1);
-    ui.currentTime = frac * getTimelineSegments().total;
-    if (audio.el) audio.el.currentTime = Math.min(ui.currentTime, Math.max(0, audio.el.duration || ui.currentTime));
+    const { segs, total } = getTimelineSegments();
+    ui.currentTime = frac * total;
+    if (audio.el) {
+      const dur = Number.isFinite(audio.el.duration) && audio.el.duration > 0 ? audio.el.duration : null;
+      audio.el.currentTime = dur !== null ? Math.min(ui.currentTime, Math.max(0, dur - 0.05)) : ui.currentTime;
+    }
+    const seg = segs.find(s => ui.currentTime >= s.start && ui.currentTime <= s.end) || segs[segs.length - 1];
+    if (seg) {
+      const idx = seg.type === 'hold' ? seg.idx : seg.toIdx;
+      if (idx !== ui.activeFormIdx) {
+        ui.activeFormIdx = idx;
+        renderFormationActionBar();
+        renderDancers();
+        document.querySelectorAll('.f-block').forEach((el, i) => el.classList.toggle('active', i === idx));
+      }
+    }
+    lastTs = performance.now();
     updateTimecode(); drawStage(); drawRulerAndWave();
   }
-  ['tlRulerWrap', 'waveformWrap'].forEach(id => $(id).addEventListener('pointerdown', e => { scrubbing = true; scrubAt(e); }));
-  window.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e); });
-  window.addEventListener('pointerup', () => { scrubbing = false; });
+  ['tlRulerWrap', 'waveformWrap'].forEach(id => $(id).addEventListener('pointerdown', e => { ui.scrubbing = true; scrubAt(e); }));
+  window.addEventListener('pointermove', e => { if (ui.scrubbing) scrubAt(e); });
+  window.addEventListener('pointerup', () => { ui.scrubbing = false; });
 
   // ── Controls Wiring ──
   $('btnToggleLeft').onclick = () => { ui.leftOpen = !ui.leftOpen; $('leftPanel').classList.toggle('collapsed', !ui.leftOpen); saveViewState(); setTimeout(() => { drawStage(); renderTimeline(); }, 20); };
