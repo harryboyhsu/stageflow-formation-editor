@@ -3164,7 +3164,6 @@
     btn.onclick = e => { e.stopPropagation(); ui.ghostMode = btn.dataset.ghost; saveViewState(); updateDisplayChecks(); drawStage(); };
   });
   $('dispHighlightSel').onchange = e => { ui.highlightDancerId = e.target.value; saveViewState(); renderDancers(); drawStage(); };
-  $('rehHighlight').onchange = e => { ui.highlightDancerId = e.target.value; saveViewState(); renderDancers(); drawStage(); };
 
   // Dancer controls
   $('dancerSearch').oninput = e => { ui.dancerSearch = e.target.value; renderDancerRows(); };
