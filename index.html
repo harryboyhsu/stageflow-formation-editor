@@ -2192,7 +2192,9 @@
     wCtx.save(); wCtx.scale(wr.dpr, wr.dpr); wCtx.clearRect(0, 0, wr.width, wr.height);
     segs.forEach(s => {
       const x0 = (s.start / total) * wr.width, x1 = (s.end / total) * wr.width;
-      wCtx.fillStyle = s.type === 'hold' ? hexAlpha(project.formations[s.idx].color || '#6366f1', 0.14) : 'rgba(148,163,184,0.1)';
+      const formIdx = s.type === 'hold' ? s.idx : s.toIdx;
+      const fCol = project.formations[formIdx]?.color || '#6366f1';
+      wCtx.fillStyle = hexAlpha(fCol, 0.14);
       wCtx.fillRect(x0, 0, x1 - x0, wr.height);
     });
     if (audio.duration > formationsTotal + 0.1) {
@@ -2205,7 +2207,8 @@
       const t = (i / bars) * total;
       const seg = segs.find(s => t >= s.start && t <= s.end);
       const uncovered = t > formationsTotal;
-      const col = uncovered ? '#94a3b8' : (seg && seg.type === 'hold' ? (project.formations[seg.idx].color || '#6366f1') : '#94a3b8');
+      const segFormIdx = seg ? (seg.type === 'hold' ? seg.idx : seg.toIdx) : -1;
+      const col = uncovered || segFormIdx < 0 ? '#94a3b8' : (project.formations[segFormIdx]?.color || '#6366f1');
       const amp = audio.peaks.length > 0 ? (audio.peaks[Math.floor((i / bars) * audio.peaks.length)] || 0.08) : (0.2 + 0.56 * Math.abs(Math.sin((t * bpm / 60) * Math.PI)) * (0.65 + 0.35 * Math.sin(i * 0.43)));
       const bh = Math.max(3, amp * (wr.height - 6));
       wCtx.fillStyle = hexAlpha(col, t <= ui.currentTime ? (uncovered ? 0.6 : 0.92) : (uncovered ? 0.3 : 0.52));
