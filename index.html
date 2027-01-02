@@ -1170,6 +1170,16 @@
           <span class="pill-icon-dot" style="background:#f59e0b;">»</span>
           隊形轉換 <input type="number" id="faTransition" min="0.2" max="30" step="0.1" /> 秒 · <span id="faTransBeats" style="color:#d97706;">3拍</span>
         </label>
+        <label class="action-pill" id="faEasingWrap" title="隊形轉換的速度呈現方式">
+          <span class="pill-icon-dot" style="background:#d97706;">〰</span>
+          轉換速度
+          <select id="faEasing">
+            <option value="linear">勻速</option>
+            <option value="easeIn">漸快</option>
+            <option value="easeOut">漸慢</option>
+            <option value="easeInOut">緩入緩出</option>
+          </select>
+        </label>
         <button class="action-pill" id="btnDupForm"><span class="pill-icon-dot" style="background:#8b5cf6;">❐</span>複製</button>
         <button class="action-pill" id="btnFlipForm"><span class="pill-icon-dot" style="background:#475569;">⇄</span>鏡像</button>
         <button class="action-pill" id="btnRenameForm"><span class="pill-icon-dot" style="background:#2563eb;">✎</span>重新命名</button>
@@ -1470,10 +1480,10 @@
       stageWidth: w, stageDepth: d, floorColor: 'dark', bpm: 120, beatOffset: 0,
       dancers, props: [], versions: [],
       formations: [
-        { id: 'f1', name: '單排', color: '#6366f1', duration: 8, transition: 1.5, easing: 'easeInOut', note: '開場橫排站位', positions: makePositions(dancers, 'p4_line', w, d), curves: {}, comments: [] },
-        { id: 'f2', name: '1 路縱隊', color: '#ec4899', duration: 6, transition: 2.0, easing: 'easeInOut', note: '收成直排準備輪舞', positions: makePositions(dancers, 'p4_col', w, d), curves: {}, comments: [] },
-        { id: 'f3', name: '菱形展開', color: '#10b981', duration: 6, transition: 2.0, easing: 'easeInOut', note: 'C位向前突出', positions: makePositions(dancers, 'p4_diamond', w, d), curves: {}, comments: [] },
-        { id: 'f4', name: '方陣定格', color: '#f59e0b', duration: 6, transition: 2.0, easing: 'easeInOut', note: '最後定格面向觀眾', positions: makePositions(dancers, 'p4_square', w, d), curves: {}, comments: [] }
+        { id: 'f1', name: '單排', color: '#6366f1', duration: 8, transition: 1.5, easing: 'linear', note: '開場橫排站位', positions: makePositions(dancers, 'p4_line', w, d), curves: {}, comments: [] },
+        { id: 'f2', name: '1 路縱隊', color: '#ec4899', duration: 6, transition: 2.0, easing: 'linear', note: '收成直排準備輪舞', positions: makePositions(dancers, 'p4_col', w, d), curves: {}, comments: [] },
+        { id: 'f3', name: '菱形展開', color: '#10b981', duration: 6, transition: 2.0, easing: 'linear', note: 'C位向前突出', positions: makePositions(dancers, 'p4_diamond', w, d), curves: {}, comments: [] },
+        { id: 'f4', name: '方陣定格', color: '#f59e0b', duration: 6, transition: 2.0, easing: 'linear', note: '最後定格面向觀眾', positions: makePositions(dancers, 'p4_square', w, d), curves: {}, comments: [] }
       ]
     };
   }
@@ -1491,8 +1501,8 @@
       stageWidth: w, stageDepth: d, floorColor: 'dark', bpm: 120, beatOffset: 0,
       dancers, props: [], versions: [],
       formations: [
-        { id: uid('f'), name: '隊型 1', color: '#6366f1', duration: 8, transition: 1.5, easing: 'easeInOut', note: '', positions: makePositions(dancers, 'p4_line', w, d), curves: {}, comments: [] },
-        { id: uid('f'), name: '隊型 2', color: '#ec4899', duration: 8, transition: 2.0, easing: 'easeInOut', note: '', positions: makePositions(dancers, 'p4_diamond', w, d), curves: {}, comments: [] }
+        { id: uid('f'), name: '隊型 1', color: '#6366f1', duration: 8, transition: 1.5, easing: 'linear', note: '', positions: makePositions(dancers, 'p4_line', w, d), curves: {}, comments: [] },
+        { id: uid('f'), name: '隊型 2', color: '#ec4899', duration: 8, transition: 2.0, easing: 'linear', note: '', positions: makePositions(dancers, 'p4_diamond', w, d), curves: {}, comments: [] }
       ]
     };
   }
@@ -1708,7 +1718,7 @@
       let transDur = 0;
       if (i > 0) {
         transDur = Math.max(0.2, Number(f.transition) || 1.5);
-        segs.push({ type: 'trans', fromIdx: i - 1, toIdx: i, start: t, end: t + transDur, dur: transDur, easing: f.easing || 'easeInOut' });
+        segs.push({ type: 'trans', fromIdx: i - 1, toIdx: i, start: t, end: t + transDur, dur: transDur, easing: f.easing || 'linear' });
         t += transDur;
       }
       const hold = Math.max(0.5, Number(f.duration) || 2.0);
@@ -1726,10 +1736,10 @@
   }
   function easeFn(t, name) {
     t = clamp(t, 0, 1);
-    if (name === 'linear') return t;
     if (name === 'easeIn') return t * t;
     if (name === 'easeOut') return 1 - (1 - t) * (1 - t);
-    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (name === 'easeInOut') return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    return t;
   }
   function evalQuad(p0, cp, p1, t) {
     const u = 1 - t;
@@ -2302,8 +2312,10 @@
     $('faDurBeats').textContent = `${secToBeats(f.duration)}拍`;
     $('faTransition').value = f.transition || 1.5;
     $('faTransBeats').textContent = `${secToBeats(f.transition || 1.5)}拍`;
+    $('faEasing').value = f.easing || 'linear';
     $('faNote').value = f.note || '';
     $('faTransWrap').style.display = ui.activeFormIdx === 0 ? 'none' : 'inline-flex';
+    $('faEasingWrap').style.display = ui.activeFormIdx === 0 ? 'none' : 'inline-flex';
     $('btnDelForm').disabled = project.formations.length <= 1;
     $('rehFormTitle').textContent = f.name;
     if (typeof updateRehearsalUI === 'function') updateRehearsalUI();
@@ -2920,7 +2932,7 @@
     project.formations.splice(ui.activeFormIdx + 1, 0, {
       id: uid('f'), name: `隊型 ${project.formations.length + 1}`,
       color: FORM_COLORS[project.formations.length % FORM_COLORS.length],
-      duration: beats8, transition: 1.5, easing: 'easeInOut', note: '',
+      duration: beats8, transition: 1.5, easing: 'linear', note: '',
       positions: clone(curr.positions), propPositions: clone(curr.propPositions || {}), curves: {}, comments: []
     });
     ui.activeFormIdx++; ui.currentTime = getFormationStartTime(ui.activeFormIdx);
@@ -3224,6 +3236,7 @@
   $('btnBigAddForm').onclick = addFormation;
   $('faDuration').onchange = e => { project.formations[ui.activeFormIdx].duration = clamp(Number(e.target.value) || 2, 0.5, 180); saveProject(true); renderTimeline(); };
   $('faTransition').onchange = e => { project.formations[ui.activeFormIdx].transition = clamp(Number(e.target.value) || 1.5, 0.2, 30); saveProject(true); renderTimeline(); };
+  $('faEasing').onchange = e => { project.formations[ui.activeFormIdx].easing = e.target.value; saveProject(true); drawStage(); };
   $('faNote').oninput = e => { project.formations[ui.activeFormIdx].note = e.target.value; saveProject(false); };
   $('btnFlipForm').onclick = () => { const f = project.formations[ui.activeFormIdx]; Object.keys(f.positions).forEach(k => { f.positions[k].x = round2(-f.positions[k].x); }); saveProject(true); renderTimeline(); drawStage(); };
   $('btnDupForm').onclick = () => { const c = clone(project.formations[ui.activeFormIdx]); c.id = uid('f'); c.name += ' (複製)'; c.color = FORM_COLORS[project.formations.length % FORM_COLORS.length]; c.comments = []; project.formations.splice(ui.activeFormIdx + 1, 0, c); ui.activeFormIdx++; saveProject(true); renderAll(); toast('已複製隊型'); };
