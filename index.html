@@ -1185,7 +1185,7 @@
         <span class="fa-title"><span class="fa-dot" id="faDot"></span><span id="faName"></span> <span id="faIndex" style="color:var(--text-subtle);font-weight:500;"></span></span>
         <label class="action-pill">
           <span class="pill-icon-dot" style="background:#0ea5e9;">⏱</span>
-          時長 <input type="number" id="faDuration" min="0.5" max="180" step="0.5" /> 秒 · <span id="faDurBeats" style="color:var(--primary);">5拍</span>
+          時長 <input type="number" id="faDuration" min="0" max="180" step="0.1" /> 秒 · <span id="faDurBeats" style="color:var(--primary);">5拍</span>
         </label>
         <div class="action-pill" id="faTransWrap">
           <span class="pill-icon-dot" style="background:#f59e0b;">»</span>
@@ -1739,7 +1739,8 @@
         segs.push({ type: 'trans', fromIdx: i - 1, toIdx: i, start: t, end: t + transDur, dur: transDur, easing: f.easing || 'linear' });
         t += transDur;
       }
-      const hold = Math.max(0.5, Number(f.duration) || 2.0);
+      const rawHold = Number(f.duration);
+      const hold = Number.isFinite(rawHold) ? Math.max(0, rawHold) : 2.0;
       segs.push({ type: 'hold', idx: i, start: t, end: t + hold, dur: hold });
       t += hold;
       blocks.push({ idx: i, form: f, start: blockStart, end: t, dur: t - blockStart, transDur, holdDur: hold });
@@ -2257,7 +2258,7 @@
       el.style.width = `calc(${widthPct}% - 2px)`;
       el.innerHTML = `
         <canvas class="f-block-canvas" width="${Math.round(canvasCssW * dpr)}" height="${Math.round(canvasCssH * dpr)}" style="width:${canvasCssW}px;height:${canvasCssH}px;"></canvas>
-        ${b.transDur > 0 ? `<div class="f-block-trans" style="width:${transPct}%" title="過場 ${b.transDur.toFixed(1)}s"></div><div class="f-block-trans-resize" style="left:calc(${transPct}% - 5px);" title="拖曳調整隊形轉換長度（接近時間軸自動吸附）"></div>` : ''}
+        ${b.transDur > 0 ? `<div class="f-block-trans" style="width:${transPct}%" title="過場 ${b.transDur.toFixed(1)}s"></div><div class="f-block-trans-resize" style="left:clamp(4px, calc(${transPct}% - 5px), calc(100% - 14px));" title="拖曳調整隊形轉換長度（接近時間軸自動吸附）"></div>` : ''}
         ${cc > 0 ? `<span class="f-cmt-badge">${cc}</span>` : ''}
         <div class="f-block-footer">
           <span class="f-block-name"><span class="f-block-dot" style="background:${f.color || '#6366f1'}"></span>${escapeHtml(f.name)}</span>
@@ -2336,7 +2337,7 @@
       handle.addEventListener('pointerdown', e => {
         e.stopPropagation();
         ui.activeFormIdx = idx;
-        const startX = e.clientX, startDur = Number(f.duration) || 2, holdStart = b.start + b.transDur;
+        const startX = e.clientX, rawStart = Number(f.duration), startDur = Number.isFinite(rawStart) ? Math.max(0, rawStart) : 2, holdStart = b.start + b.transDur;
         const onMove = ev => {
           const dx = ev.clientX - startX;
           const dSec = (dx / tlW) * total;
@@ -2344,11 +2345,11 @@
           const rawEnd = holdStart + rawDur;
           const snapThresh = (12 / tlW) * total;
           let isSnapped = false;
-          if (!ev.altKey && Math.abs(rawEnd - ui.currentTime) <= snapThresh && ui.currentTime >= holdStart + 0.5) {
+          if (!ev.altKey && Math.abs(rawEnd - ui.currentTime) <= snapThresh && ui.currentTime >= holdStart) {
             isSnapped = true;
-            f.duration = clamp(Math.round((ui.currentTime - holdStart) * 100) / 100, 0.5, 180);
+            f.duration = clamp(Math.round((ui.currentTime - holdStart) * 100) / 100, 0, 180);
           } else {
-            f.duration = clamp(Math.round(rawDur * 10) / 10, 0.5, 180);
+            f.duration = clamp(Math.round(rawDur * 10) / 10, 0, 180);
           }
           $('tlPlayhead').classList.toggle('snapped', isSnapped);
           renderTimeline();
@@ -3301,7 +3302,12 @@
 
   // Formation action bar & Big + Add
   $('btnBigAddForm').onclick = addFormation;
-  $('faDuration').onchange = e => { project.formations[ui.activeFormIdx].duration = clamp(Number(e.target.value) || 2, 0.5, 180); saveProject(true); renderTimeline(); };
+  $('faDuration').onchange = e => {
+    const raw = e.target.value.trim();
+    const v = raw === '' ? 0 : Number(raw);
+    project.formations[ui.activeFormIdx].duration = clamp(Number.isFinite(v) ? v : 0, 0, 180);
+    saveProject(true); renderTimeline(); drawStage();
+  };
   $('faTransition').onchange = e => { project.formations[ui.activeFormIdx].transition = clamp(Number(e.target.value) || 1.5, 0.2, 30); saveProject(true); renderTimeline(); };
   $('faEasing').onchange = e => { project.formations[ui.activeFormIdx].easing = e.target.value; saveProject(true); drawStage(); };
   $('faNote').oninput = e => { project.formations[ui.activeFormIdx].note = e.target.value; saveProject(false); };
